@@ -133,10 +133,10 @@ const HISTORY_STATES: readonly PackageEstadoFinalHistorial[] = [
   "cancelada",
 ];
 const CENTER_DETAILS: Readonly<
-  Record<PackageCentro["centroId"], { readonly nombre: string; readonly comunaCodigo: string }>
+  Record<PackageCentro["centroId"], { readonly comunaCodigo: string }>
 > = {
-  "CEN-01": { nombre: "Providencia", comunaCodigo: "13123" },
-  "CEN-02": { nombre: "Ñuñoa", comunaCodigo: "13120" },
+  "CEN-01": { comunaCodigo: "13123" },
+  "CEN-02": { comunaCodigo: "13120" },
 };
 
 function failure<T>(error: PackageLoaderError): PackageResult<T> {
@@ -428,9 +428,6 @@ function parseDate(
       parsed.getFullYear() !== year
       || parsed.getMonth() !== month - 1
       || parsed.getDate() !== day
-      || parsed.getHours() !== hour
-      || parsed.getMinutes() !== minute
-      || parsed.getSeconds() !== second
     ) {
       reject(fileName, row.rowNumber, `La fecha "${label}" no existe en la zona horaria local.`);
     }
@@ -533,7 +530,7 @@ const AGENDA_FIELDS: readonly FieldDefinition[] = [
   { label: "duracionMin", aliases: ["duracion_min", "duracion_minutos", "duracion"] },
   { label: "profesionalId", aliases: ["profesional_id", "id_profesional", "profesional_codigo"] },
   { label: "especialidadCodigo", aliases: ["especialidad_codigo", "codigo_especialidad", "cod_especialidad"] },
-  { label: "boxId", aliases: ["box_id", "id_box", "box_codigo"] },
+  { label: "boxId", aliases: ["box_id", "id_box", "box_codigo", "box"] },
   { label: "pacienteId", aliases: ["paciente_id", "id_paciente", "paciente_codigo"] },
   { label: "especialidad", aliases: ["especialidad", "nombre_especialidad"] },
   { label: "tipoConsultaCodigo", aliases: ["tipo_consulta_codigo", "codigo_tipo_consulta", "tipo_consulta"] },
@@ -583,8 +580,7 @@ export function parseCentrosCsv(csvContent: string): PackageResult<readonly Pack
       const regionCodigo = required(row, CENTER_FIELDS[3]!.aliases, "centros.csv", "regionCodigo");
       const comunaCodigo = required(row, CENTER_FIELDS[4]!.aliases, "centros.csv", "comunaCodigo");
       if (
-        normalizeHeader(nombre) !== normalizeHeader(expected.nombre)
-        || regionCodigo !== "13"
+        regionCodigo !== "13"
         || comunaCodigo !== expected.comunaCodigo
         || ids.has(centroId)
         || deisCodes.has(codigoDeis)

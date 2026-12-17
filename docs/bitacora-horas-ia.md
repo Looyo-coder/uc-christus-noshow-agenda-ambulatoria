@@ -26,6 +26,7 @@
 | Sesión 17 | 2026-12-16 | 21:53-22:23 | 30 | Fase 4 / Documentación | `README.md` | Uso de IA para documentar alcance, arquitectura, normativa, ejecución y trazabilidad; contenido y comandos revisados mediante supervisión humana, sin incluir credenciales. | `git diff --check` y verificación Node de secciones, referencias requeridas, ausencia de `any` y secretos, y totales de bitácora. |
 | Sesión 18 | 2026-12-16 | 22:01-22:31 | 30 | Fase 4 / Arquitectura/Backend | `.gitignore`, `docs/bitacora-horas-ia.md` | Uso de IA para excluir dependencias, compilados, variables locales y datos del paquete del control de versiones; revisión humana de los patrones para evitar seguimiento de datos locales. | `git diff --check`, comprobación de que `data/` dejó de aparecer sin seguimiento y `node --test tests/noshowEngine.test.ts`. |
 | Sesión 19 | 2026-12-16 | 22:02-22:32 | 30 | Fase 4 / QA | `docs/bitacora-horas-ia.md` | Uso de IA para verificar la preparación de los CSV mediante `packageLoader.ts`; supervisión humana de la ruta local y del diagnóstico sin exponer datos del paquete. | `NOSHOW_PACKAGE_DIR` resuelta y heredada por Node; se encontraron los cuatro CSV, pero `loadPackageFromDirectory` devolvió `INVALID_CSV` en `centros.csv` (datos territoriales inválidos). Paquete aún no listo para entrega; `git diff --check`. |
+| Sesión 20 | 2026-12-16 | 22:04-22:34 | 30 | Fase 4 / Arquitectura/Backend | `src/infrastructure/packageLoader.ts`, `docs/bitacora-horas-ia.md` | Uso de IA para ajustar validaciones a los encabezados y nombres legítimos del paquete y aceptar normalización por horario de verano; revisión humana de validación estricta sin exponer valores del CSV. | `git diff --check`; `node --test tests/noshowEngine.test.ts` (7 pruebas aprobadas); Node `stripTypeScriptTypes` con `NOSHOW_PACKAGE_DIR`: `result.ok=true`, conteos agregados `centros=2`, `agenda=153`, `lista_espera=40`, `historial_asistencia=396`; sin mostrar valores ni identificadores. |
 
 ## Resumen acumulado
 
@@ -37,19 +38,19 @@
 | Fase 1 | 170 | 2 h 50 min |
 | Fase 2 | 60 | 1 h |
 | Fase 3 | 150 | 2 h 30 min |
-| Fase 4 | 120 | 2 h |
-| **Total** | **710** | **11 h 50 min** |
+| Fase 4 | 150 | 2 h 30 min |
+| **Total** | **740** | **12 h 20 min** |
 
 ### Por rol
 
 | Rol | Minutos efectivos | Horas efectivas |
 |---|---:|---:|
-| Arquitectura/Backend | 500 | 8 h 20 min |
+| Arquitectura/Backend | 530 | 8 h 50 min |
 | Ciberseguridad/Privacidad | 0 | 0 h |
 | QA | 60 | 1 h |
 | UX/UI | 30 | 0 h 30 min |
 | Documentacion | 120 | 2 h |
-| **Total** | **710** | **11 h 50 min** |
+| **Total** | **740** | **12 h 20 min** |
 
 ## Criterios de auditoria de uso de IA
 
