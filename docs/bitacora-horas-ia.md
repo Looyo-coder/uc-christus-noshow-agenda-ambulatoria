@@ -1,0 +1,43 @@
+# Bitacora de horas de IA
+
+**Proyecto:** Problema 1 - No-show: agenda ambulatoria  
+**Plazo de entrega:** `2026-12-22 23:59` hora de Chile
+
+## Registro de sesiones
+
+| Sesión | Fecha | Tramo horario | Minutos efectivos | Fase / Rol | Archivos creados o modificados | Uso de IA y supervisión humana | Validación ejecutada |
+|---|---|---|---:|---|---|---|---|
+| Sesión 1 | 2026-12-16 | 09:00-10:00 | 60 | Fase 0 / Arquitectura/Backend | Ninguno modificado | Uso de IA para comparar los 6 desafios, analizar el paquete de datos y estructurar roles y plan de batalla; el criterio y alcance fueron supervisados y validados por una persona humana. | Revisión manual de `agenda.csv`, `lista_espera.csv`, `centros.csv`, `historial_asistencia.csv`, `ejemplos_aceptacion.json` y `CODIGOS_N231.md`. |
+| Sesión 2 | 2026-12-16 | 10:00-11:30 | 90 | Fase 0 / Documentación | `docs/especificacion-problema-1.md` | Uso de IA para redactar la especificación del problema; el contenido fue revisado, corregido y aprobado mediante supervisión humana. | Revisión manual de requisitos, alcance y consistencia con el paquete de datos. |
+| Sesión 3 | 2026-12-16 | 21:19-22:19 | 60 | Fase 0 / Arquitectura/Backend | `docs/adr-001-arquitectura-datos.md` | Uso de IA para definir el ADR de arquitectura y datos; la decisión de stack, modelo, reglas críticas, seguridad y escalabilidad fue revisada y aprobada mediante supervisión humana. | Revisión manual de requisitos del ADR, consistencia del modelo, reglas R1-R7/CA1-CA5 y formato Markdown. |
+| Sesión 4 | 2026-12-16 | 21:20-21:50 | 30 | Fase 1 / Arquitectura/Backend | `package.json` | Uso de IA para configurar scripts, dependencias y metadatos del proyecto Node.js/TypeScript; la configuración fue revisada y aprobada mediante supervisión humana. | Validación JSON, revisión de scripts requeridos y comprobación de dependencias y dependencias de desarrollo. |
+| Sesión 5 | 2026-12-16 | 21:21-21:51 | 30 | Fase 1 / Arquitectura/Backend | `tsconfig.json` | Uso de IA para configurar las opciones estrictas de TypeScript sin `any`; la configuración fue revisada y aprobada mediante supervisión humana. | Validación JSON y comprobación de opciones, inclusiones y exclusiones requeridas. |
+| Sesión 6 | 2026-12-16 | 21:25-21:55 | 30 | Fase 1 / Arquitectura/Backend | `docker-compose.yml` | Uso de IA para configurar PostgreSQL en Docker Compose con valores por defecto locales de desarrollo; la configuración y los límites de credenciales fueron revisados por una persona. | `docker compose config -q`; el chequeo `docker ps` inicial no pudo conectarse porque Docker Desktop no estaba disponible. |
+
+## Resumen acumulado
+
+### Por fase
+
+| Fase | Minutos efectivos | Horas efectivas |
+|---|---:|---:|
+| Fase 0 | 210 | 3 h 30 min |
+| Fase 1 | 90 | 1 h 30 min |
+| Fase 2 | 0 | 0 h |
+| Fase 3 | 0 | 0 h |
+| Fase 4 | 0 | 0 h |
+| **Total** | **300** | **5 h** |
+
+### Por rol
+
+| Rol | Minutos efectivos | Horas efectivas |
+|---|---:|---:|
+| Arquitectura/Backend | 210 | 3 h 30 min |
+| Ciberseguridad/Privacidad | 0 | 0 h |
+| QA | 0 | 0 h |
+| UX/UI | 0 | 0 h |
+| Documentacion | 90 | 1 h 30 min |
+| **Total** | **300** | **5 h** |
+
+## Criterios de auditoria de uso de IA
+
+El uso de IA se audita verificando el cumplimiento de las reglas `R1-R7` y `CA1-CA5`, revisando privacidad conforme a la Ley Chile N° 19.628 y OWASP Top 10, y confirmando los resultados mediante pruebas automatizadas pertinentes. Toda salida de IA debe ser contrastada con fuentes del proyecto y supervisada por una persona responsable antes de considerarla validada.
