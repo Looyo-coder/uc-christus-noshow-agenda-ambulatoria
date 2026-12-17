@@ -1,0 +1,406 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import {
+  RELOJ_REFERENCIA_PAQUETE,
+  RepositorioNoShowEnMemoria,
+  cambiarEstadoCita,
+  consultarCandidatosCupo,
+  obtenerMetricasJefa,
+  obtenerRiesgoPaciente,
+  registrarOfertaCupo,
+  type Reloj,
+  type RepositorioNoShow,
+} from "../application/noshowService.js";
+import type { EstadoCita, RespuestaOferta } from "../domain/noshowEngine.js";
+
+const MAX_BODY_BYTES = 8_192;
+const ESTADOS_CITA: readonly EstadoCita[] = [
+  "agendada",
+  "confirmada",
+  "llego",
+  "atendida",
+  "cancelada",
+  "no_asistio",
+];
+const RESPUESTAS_OFERTA: readonly RespuestaOferta[] = [
+  "pendiente",
+  "acepta",
+  "rechaza",
+  "sin_respuesta",
+];
+const IDENTIFICADOR_VALIDO = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+
+type JsonRecord = Record<string, unknown>;
+
+type ResultadoCuerpoJson =
+  | { readonly ok: true; readonly value: unknown }
+  | {
+      readonly ok: false;
+      readonly status: 400 | 413;
+      readonly code: "JSON_INVALIDO" | "CONTENT_TYPE_INVALIDO" | "CUERPO_DEMASIADO_GRANDE";
+    };
+
+function isRecord(value: unknown): value is JsonRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function hasExactKeys(value: JsonRecord, allowedKeys: readonly string[]): boolean {
+  const keys = Object.keys(value);
+  return keys.length === allowedKeys.length && keys.every((key) => allowedKeys.includes(key));
+}
+
+function isEstadoCita(value: unknown): value is EstadoCita {
+  return typeof value === "string" && ESTADOS_CITA.includes(value as EstadoCita);
+}
+
+function isRespuestaOferta(value: unknown): value is RespuestaOferta {
+  return typeof value === "string" && RESPUESTAS_OFERTA.includes(value as RespuestaOferta);
+}
+
+function isIdentificador(value: string): boolean {
+  return IDENTIFICADOR_VALIDO.test(value);
+}
+
+function sendJson(
+  response: ServerResponse,
+  statusCode: number,
+  payload: unknown,
+  extraHeaders: Readonly<Record<string, string>> = {},
+): void {
+  const serialized = JSON.stringify(payload);
+  response.writeHead(statusCode, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    ...extraHeaders,
+  });
+  response.end(serialized);
+}
+
+async function readJsonBody(request: IncomingMessage): Promise<ResultadoCuerpoJson> {
+  const contentType = request.headers["content-type"]?.split(";", 1)[0]?.trim().toLowerCase();
+  if (contentType !== "application/json") {
+    return { ok: false, status: 400, code: "CONTENT_TYPE_INVALIDO" };
+  }
+
+  const contentLength = request.headers["content-length"];
+  if (contentLength !== undefined) {
+    const declaredSize = Number(contentLength);
+    if (!Number.isSafeInteger(declaredSize) || declaredSize < 0) {
+      return { ok: false, status: 400, code: "JSON_INVALIDO" };
+    }
+    if (declaredSize > MAX_BODY_BYTES) {
+      return { ok: false, status: 413, code: "CUERPO_DEMASIADO_GRANDE" };
+    }
+  }
+
+  const chunks: Buffer[] = [];
+  let size = 0;
+  try {
+    for await (const chunk of request as AsyncIterable<unknown>) {
+      const buffer = Buffer.isBuffer(chunk)
+        ? chunk
+        : typeof chunk === "string"
+          ? Buffer.from(chunk)
+          : chunk instanceof Uint8Array
+            ? Buffer.from(chunk)
+            : undefined;
+      if (buffer === undefined) {
+        return { ok: false, status: 400, code: "JSON_INVALIDO" };
+      }
+      size += buffer.byteLength;
+      if (size > MAX_BODY_BYTES) {
+        return { ok: false, status: 413, code: "CUERPO_DEMASIADO_GRANDE" };
+      }
+      chunks.push(buffer);
+    }
+  } catch {
+    return { ok: false, status: 400, code: "JSON_INVALIDO" };
+  }
+
+  if (size === 0) {
+    return { ok: false, status: 400, code: "JSON_INVALIDO" };
+  }
+  try {
+    const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return { ok: true, value };
+  } catch {
+    return { ok: false, status: 400, code: "JSON_INVALIDO" };
+  }
+}
+
+function parsePath(request: IncomingMessage): { readonly segments: string[] } | { readonly error: string } {
+  try {
+    const url = new URL(request.url ?? "/", "http://localhost");
+    if (url.search.length > 0) {
+      return { error: "PARAMETROS_NO_ADMITIDOS" };
+    }
+    const rawSegments = url.pathname.split("/").slice(1);
+    if (rawSegments.some((segment) => segment.length === 0)) {
+      return { error: "RUTA_INVALIDA" };
+    }
+    return { segments: rawSegments.map((segment) => decodeURIComponent(segment)) };
+  } catch {
+    return { error: "RUTA_INVALIDA" };
+  }
+}
+
+function sendMethodNotAllowed(response: ServerResponse, allow: string): void {
+  sendJson(
+    response,
+    405,
+    { error: "METODO_NO_ADMITIDO" },
+    { Allow: allow },
+  );
+}
+
+function statusForServiceError(error: string): number {
+  if (error === "CITA_NO_ENCONTRADA") {
+    return 404;
+  }
+  if (
+    error === "TRANSICION_NO_PERMITIDA"
+    || error === "PACIENTE_NO_ES_SIGUIENTE_CANDIDATO"
+    || error === "CUPO_NO_LIBERADO"
+    || error === "CUPO_YA_RECUPERADO"
+    || error === "OFERTA_PENDIENTE_EXISTENTE"
+  ) {
+    return 409;
+  }
+  return 400;
+}
+
+async function routeRequest(
+  request: IncomingMessage,
+  response: ServerResponse,
+  repositorio: RepositorioNoShow,
+  reloj: Reloj,
+): Promise<void> {
+  const parsedPath = parsePath(request);
+  if ("error" in parsedPath) {
+    sendJson(response, 400, { error: parsedPath.error });
+    return;
+  }
+
+  const { segments } = parsedPath;
+  const method = request.method ?? "";
+
+  if (segments.length === 1 && segments[0] === "health") {
+    if (method !== "GET") {
+      sendMethodNotAllowed(response, "GET");
+      return;
+    }
+    const fechaReferencia = reloj.now();
+    if (!Number.isFinite(fechaReferencia.getTime())) {
+      sendJson(response, 503, { error: "RELOJ_NO_DISPONIBLE" });
+      return;
+    }
+    sendJson(response, 200, {
+      estado: "ok",
+      fechaReferencia: fechaReferencia.toISOString(),
+    });
+    return;
+  }
+
+  if (segments.length === 1 && segments[0] === "citas") {
+    if (method !== "GET") {
+      sendMethodNotAllowed(response, "GET");
+      return;
+    }
+    sendJson(response, 200, { citas: repositorio.listarCitas() });
+    return;
+  }
+
+  if (
+    segments.length === 3
+    && segments[0] === "citas"
+    && (segments[2] === "estado" || segments[2] === "candidatos" || segments[2] === "ofertas")
+  ) {
+    const citaId = segments[1] ?? "";
+    if (!isIdentificador(citaId)) {
+      sendJson(response, 400, { error: "PARAMETRO_INVALIDO" });
+      return;
+    }
+    const action = segments[2];
+
+    if (action === "estado") {
+      if (method !== "POST") {
+        sendMethodNotAllowed(response, "POST");
+        return;
+      }
+      const body = await readJsonBody(request);
+      if (!body.ok) {
+        sendJson(response, body.status, { error: body.code });
+        return;
+      }
+      if (!isRecord(body.value) || !hasExactKeys(body.value, ["estado"]) || !isEstadoCita(body.value.estado)) {
+        sendJson(response, 400, { error: "CUERPO_INVALIDO" });
+        return;
+      }
+
+      const resultado = cambiarEstadoCita(repositorio, citaId, body.value.estado, reloj);
+      if (!resultado.ok) {
+        sendJson(response, statusForServiceError(resultado.error), { error: resultado.error });
+        return;
+      }
+      sendJson(response, 200, {
+        ok: true,
+        cita: resultado.cita,
+        cupoLiberado: resultado.cita.cupoLiberado,
+      });
+      return;
+    }
+
+    if (action === "candidatos") {
+      if (method !== "GET") {
+        sendMethodNotAllowed(response, "GET");
+        return;
+      }
+      const resultado = consultarCandidatosCupo(repositorio, citaId, reloj);
+      if (!resultado.ok) {
+        sendJson(response, statusForServiceError(resultado.error), { error: resultado.error });
+        return;
+      }
+      sendJson(response, 200, {
+        elegibles: resultado.elegibilidad.elegibles,
+        excluidos: resultado.elegibilidad.excluidos,
+        siguienteCandidato: resultado.siguienteCandidato,
+        ofertas: repositorio.listarOfertasCita(citaId),
+      });
+      return;
+    }
+
+    if (method !== "POST") {
+      sendMethodNotAllowed(response, "POST");
+      return;
+    }
+    const body = await readJsonBody(request);
+    if (!body.ok) {
+      sendJson(response, body.status, { error: body.code });
+      return;
+    }
+    if (
+      !isRecord(body.value)
+      || !hasExactKeys(body.value, ["pacienteId", "respuesta"])
+      || typeof body.value.pacienteId !== "string"
+      || !isIdentificador(body.value.pacienteId)
+      || !isRespuestaOferta(body.value.respuesta)
+    ) {
+      sendJson(response, 400, { error: "CUERPO_INVALIDO" });
+      return;
+    }
+
+    const resultado = registrarOfertaCupo(
+      repositorio,
+      citaId,
+      body.value.pacienteId,
+      body.value.respuesta,
+      reloj,
+    );
+    if (!resultado.ok) {
+      sendJson(response, statusForServiceError(resultado.error), { error: resultado.error });
+      return;
+    }
+    sendJson(response, 201, {
+      ok: true,
+      oferta: resultado.oferta,
+      ofertas: resultado.ofertas,
+      siguienteCandidato: resultado.siguienteCandidato,
+      cita: resultado.cita,
+    });
+    return;
+  }
+
+  if (
+    segments.length === 3
+    && segments[0] === "pacientes"
+    && segments[2] === "riesgo"
+  ) {
+    const pacienteId = segments[1] ?? "";
+    if (!isIdentificador(pacienteId)) {
+      sendJson(response, 400, { error: "PARAMETRO_INVALIDO" });
+      return;
+    }
+    if (method !== "GET") {
+      sendMethodNotAllowed(response, "GET");
+      return;
+    }
+    const resultado = obtenerRiesgoPaciente(repositorio, pacienteId, reloj);
+    if (!resultado.ok) {
+      sendJson(response, statusForServiceError(resultado.error), { error: resultado.error });
+      return;
+    }
+    sendJson(response, 200, {
+      pacienteId: resultado.pacienteId,
+      ...resultado.evaluacion,
+    });
+    return;
+  }
+
+  if (segments.length === 1 && segments[0] === "metricas") {
+    if (method !== "GET") {
+      sendMethodNotAllowed(response, "GET");
+      return;
+    }
+    const resultado = obtenerMetricasJefa(repositorio, reloj);
+    if (!resultado.ok) {
+      sendJson(response, statusForServiceError(resultado.error), { error: resultado.error });
+      return;
+    }
+    sendJson(response, 200, resultado.metricas);
+    return;
+  }
+
+  sendJson(response, 404, { error: "RUTA_NO_ENCONTRADA" });
+}
+
+export function createNoShowServer(
+  repositorio: RepositorioNoShow = new RepositorioNoShowEnMemoria(),
+  reloj: Reloj = RELOJ_REFERENCIA_PAQUETE,
+): Server {
+  return createServer((request, response) => {
+    void routeRequest(request, response, repositorio, reloj).catch(() => {
+      if (!response.headersSent) {
+        sendJson(response, 500, { error: "ERROR_INTERNO" });
+      } else {
+        response.destroy();
+      }
+    });
+  });
+}
+
+function isDirectCliExecution(): boolean {
+  const entryPoint = process.argv[1];
+  return entryPoint !== undefined && /(^|[\\/])server\.(?:ts|js)$/.test(entryPoint);
+}
+
+function parsePort(rawPort: string | undefined): number | undefined {
+  if (rawPort === undefined || rawPort.length === 0) {
+    return 3000;
+  }
+  const port = Number(rawPort);
+  return Number.isInteger(port) && port >= 0 && port <= 65_535 ? port : undefined;
+}
+
+function startCliServer(): void {
+  const port = parsePort(process.env.PORT);
+  if (port === undefined) {
+    console.error("No se pudo iniciar el servidor: PORT debe ser un entero entre 0 y 65535.");
+    process.exitCode = 1;
+    return;
+  }
+
+  const server = createNoShowServer();
+  server.once("error", () => {
+    console.error("No se pudo iniciar el servidor HTTP.");
+    process.exitCode = 1;
+  });
+  server.listen(port, "127.0.0.1", () => {
+    const address = server.address();
+    const activePort = typeof address === "object" && address !== null ? address.port : port;
+    console.info(`Servidor No-show escuchando en 127.0.0.1:${activePort}.`);
+  });
+}
+
+if (isDirectCliExecution()) {
+  startCliServer();
+}
