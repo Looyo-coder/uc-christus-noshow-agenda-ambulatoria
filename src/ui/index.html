@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>No-show | Agenda ambulatoria</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: #172b3a;
+      background: #f3f6f8;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --ink: #172b3a;
+      --muted: #526676;
+      --line: #cbd6de;
+      --surface: #fff;
+      --brand: #075e70;
+      --brand-dark: #064653;
+      --good-bg: #e4f4ec;
+      --good-ink: #145a37;
+      --warn-bg: #fff3d4;
+      --warn-ink: #684500;
+      --bad-bg: #fde8e7;
+      --bad-ink: #842521;
+      --focus: #005fcc;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      line-height: 1.5;
+    }
+
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: 1rem;
+      top: -5rem;
+      padding: .65rem 1rem;
+      background: var(--surface);
+      color: var(--ink);
+      z-index: 2;
+    }
+
+    .skip-link:focus { top: 1rem; }
+
+    header {
+      color: #fff;
+      background: var(--brand-dark);
+      padding: 1.25rem clamp(1rem, 3vw, 2.5rem);
+    }
+
+    header h1 { margin: 0; font-size: clamp(1.35rem, 2vw, 1.8rem); }
+    header p { margin: .25rem 0 0; color: #e0f0f3; }
+
+    main {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 1.25rem clamp(.75rem, 2vw, 1.75rem) 2rem;
+    }
+
+    .toolbar, .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: .65rem;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .toolbar-grid {
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) minmax(180px, .7fr) auto auto;
+      gap: .85rem;
+      align-items: end;
+    }
+
+    .form-field { display: grid; gap: .3rem; }
+    label, legend { font-weight: 650; }
+    input, select {
+      width: 100%;
+      min-height: 2.65rem;
+      padding: .45rem .6rem;
+      border: 1px solid #8799a6;
+      border-radius: .35rem;
+      color: var(--ink);
+      background: #fff;
+    }
+
+    button {
+      min-height: 2.65rem;
+      border: 1px solid var(--brand);
+      border-radius: .35rem;
+      padding: .45rem .85rem;
+      color: #fff;
+      background: var(--brand);
+      font-weight: 650;
+    }
+
+    button:hover { background: var(--brand-dark); }
+    button.secondary { color: var(--brand-dark); background: #fff; }
+    button.secondary:hover { background: #eaf3f5; }
+    button:disabled { cursor: not-allowed; opacity: .6; }
+
+    .help, .muted { color: var(--muted); font-size: .92rem; }
+    .help { margin: .5rem 0 0; }
+
+    .notice {
+      min-height: 1.8rem;
+      margin: .75rem 0 0;
+      font-weight: 600;
+    }
+
+    .notice[data-kind="error"] { color: var(--bad-ink); }
+    .notice[data-kind="success"] { color: var(--good-ink); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+      gap: 1rem;
+      align-items: start;
+    }
+
+    .panel h2 { margin: 0 0 .75rem; font-size: 1.2rem; }
+    .panel h3 { margin: 1rem 0 .5rem; font-size: 1.02rem; }
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(150px, 240px));
+      gap: .75rem;
+      margin-bottom: .85rem;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      min-width: 780px;
+      border-collapse: collapse;
+      font-size: .94rem;
+    }
+
+    caption {
+      text-align: left;
+      padding: 0 0 .45rem;
+      font-weight: 650;
+    }
+
+    th, td {
+      text-align: left;
+      vertical-align: top;
+      padding: .6rem .5rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    th { background: #edf2f5; }
+    .tag {
+      display: inline-block;
+      border: 1px solid currentColor;
+      border-radius: 999px;
+      padding: .1rem .55rem;
+      font-size: .85rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .tag.good { color: var(--good-ink); background: var(--good-bg); }
+    .tag.warn { color: var(--warn-ink); background: var(--warn-bg); }
+    .tag.bad { color: var(--bad-ink); background: var(--bad-bg); }
+    .tag.neutral { color: #334b5b; background: #edf2f5; }
+
+    .selected-row { outline: 2px solid var(--focus); outline-offset: -2px; }
+    .selection-detail {
+      padding: .7rem;
+      background: #f2f7f8;
+      border-left: 4px solid var(--brand);
+      margin: .7rem 0;
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: minmax(150px, 1fr) minmax(160px, 1fr) auto;
+      gap: .65rem;
+      align-items: end;
+    }
+
+    .list { margin: .35rem 0; padding-left: 1.3rem; }
+    .list li { margin: .35rem 0; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: .6rem;
+    }
+
+    .metric {
+      padding: .7rem;
+      border: 1px solid var(--line);
+      border-radius: .4rem;
+      background: #fafcfd;
+    }
+
+    .metric strong { display: block; font-size: 1.4rem; }
+    .metric span { color: var(--muted); font-size: .9rem; }
+    .history-entry {
+      padding: .45rem 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .empty { color: var(--muted); font-style: italic; }
+    footer {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 0 clamp(.75rem, 2vw, 1.75rem) 1.5rem;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .toolbar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 560px) {
+      .toolbar-grid, .filters, .action-row { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .panel { padding: .8rem; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Saltar al contenido principal</a>
+  <header>
+    <h1>Agenda ambulatoria | Gestión de no-show</h1>
+    <p>Problema 1 · Vista operativa de agenda, lista de espera y seguimiento</p>
+  </header>
+
+  <main id="contenido">
+    <section class="toolbar" aria-labelledby="configuracion-titulo">
+      <h2 id="configuracion-titulo">Conexión y perfil de demostración</h2>
+      <div class="toolbar-grid">
+        <div class="form-field">
+          <label for="api-base">Dirección base de la API</label>
+          <input id="api-base" name="api-base" type="url" autocomplete="url" spellcheck="false">
+        </div>
+        <div class="form-field">
+          <label for="secretaria">Secretaria (simulación, sin inicio de sesión)</label>
+          <select id="secretaria" name="secretaria">
+            <option value="Secretaria de demostración A">Secretaria de demostración A</option>
+            <option value="Secretaria de demostración B">Secretaria de demostración B</option>
+          </select>
+        </div>
+        <button id="conectar" type="button">Conectar y actualizar</button>
+        <span id="estado-api" class="tag neutral" role="status" aria-live="polite">API sin comprobar</span>
+      </div>
+      <p class="help">La API debe aceptar el origen de esta página. Para despliegue, use un proxy del mismo origen. Esta pantalla no autentica ni envía llamadas o mensajes.</p>
+      <p id="aviso" class="notice" role="status" aria-live="polite"></p>
+    </section>
+
+    <div class="layout">
+      <section class="panel" aria-labelledby="agenda-titulo">
+        <h2 id="agenda-titulo">Agenda</h2>
+        <div class="filters">
+          <div class="form-field">
+            <label for="filtro-profesional">Filtrar por profesional</label>
+            <select id="filtro-profesional"><option value="">Todos</option></select>
+          </div>
+          <div class="form-field">
+            <label for="filtro-box">Filtrar por box</label>
+            <select id="filtro-box"><option value="">Todos</option></select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <caption>Citas disponibles en el servicio</caption>
+            <thead>
+              <tr>
+                <th scope="col">Fecha y hora</th>
+                <th scope="col">Cita</th>
+                <th scope="col">Profesional</th>
+                <th scope="col">Centro / box</th>
+                <th scope="col">Especialidad</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="agenda-filas">
+              <tr><td colspan="7" class="empty">Conecte la API para cargar la agenda.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div>
+        <section class="panel" aria-labelledby="cita-titulo">
+          <h2 id="cita-titulo">Cita seleccionada</h2>
+          <p id="cita-seleccionada" class="empty">Seleccione una cita en la agenda.</p>
+          <div class="action-row">
+            <div class="form-field">
+              <label for="nuevo-estado">Nuevo estado</label>
+              <select id="nuevo-estado">
+                <option value="confirmada">Confirmada</option>
+                <option value="llego">Llegó</option>
+                <option value="atendida">Atendida</option>
+                <option value="cancelada">Cancelada</option>
+                <option value="no_asistio">No asistió</option>
+              </select>
+            </div>
+            <span id="resultado-transicion" class="muted" aria-live="polite">Sin cambios solicitados.</span>
+            <button id="cambiar-estado" type="button" disabled>Aplicar estado</button>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="espera-titulo">
+          <h2 id="espera-titulo">Lista de espera y ofertas</h2>
+          <div id="resumen-cupo" class="selection-detail">Seleccione una cita para evaluar el cupo.</div>
+          <h3>Candidatos elegibles</h3>
+          <ol id="candidatos" class="list"><li class="empty">Sin datos.</li></ol>
+          <h3>No elegibles y motivo</h3>
+          <ul id="excluidos" class="list"><li class="empty">Sin datos.</li></ul>
+          <form id="form-oferta">
+            <div class="action-row">
+              <div class="form-field">
+                <label for="paciente-oferta">Paciente elegible</label>
+                <select id="paciente-oferta" required disabled>
+                  <option value="">Seleccione un candidato</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="respuesta-oferta">Respuesta registrada</label>
+                <select id="respuesta-oferta">
+                  <option value="pendiente">Pendiente</option>
+                  <option value="acepta">Acepta</option>
+                  <option value="rechaza">Rechaza</option>
+                  <option value="sin_respuesta">Sin respuesta</option>
+                </select>
+              </div>
+              <button id="registrar-oferta" type="submit" disabled>Agregar oferta</button>
+            </div>
+          </form>
+          <p class="help">Cada registro se agrega al historial append-only; no se reemplazan ni borran ofertas anteriores.</p>
+        </section>
+
+        <section class="panel" aria-labelledby="jefa-titulo">
+          <h2 id="jefa-titulo">Panel de la jefa | “Suma si...”</h2>
+          <div id="metricas" class="metrics" aria-live="polite">
+            <p class="empty">Conecte la API para cargar las métricas.</p>
+          </div>
+          <h3>Historial de ofertas del cupo seleccionado</h3>
+          <ol id="historial-ofertas" class="list"><li class="empty">Seleccione una cita.</li></ol>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    Códigos oficiales de especialidad según Norma Técnica N°231: 3, 12, 18, 30, 48 y 53.
+    Las etiquetas de estado incluyen texto además del color. No se almacenan datos en este navegador.
+  </footer>
+
+  <script>
+    "use strict";
+
+    const ESTADOS = {
+      agendada: "Agendada",
+      confirmada: "Confirmada",
+      llego: "Llegó",
+      atendida: "Atendida",
+      cancelada: "Cancelada",
+      no_asistio: "No asistió"
+    };
+    const RESPUESTAS = {
+      pendiente: "Pendiente",
+      acepta: "Acepta",
+      rechaza: "Rechaza",
+      sin_respuesta: "Sin respuesta"
+    };
+    const MOTIVOS = {
+      INACTIVA: "Inscripción inactiva",
+      CENTRO_DISTINTO: "Pertenece a otro centro",
+      ESPECIALIDAD_DISTINTA: "Especialidad distinta",
+      FECHA_INGRESO_INVALIDA: "Fecha de ingreso no válida",
+      CITA_SOLAPADA: "Tiene otra cita en ese horario",
+      CONFLICTO_BOX: "El box tiene otra cita en ese horario",
+      CUPO_INVALIDO: "El cupo no es válido"
+    };
+    const API_DEFAULT = window.location.protocol === "file:"
+      ? "http://127.0.0.1:3000"
+      : window.location.origin;
+
+    const apiBase = document.getElementById("api-base");
+    const connectButton = document.getElementById("conectar");
+    const apiState = document.getElementById("estado-api");
+    const notice = document.getElementById("aviso");
+    const secretarySelect = document.getElementById("secretaria");
+    const professionalFilter = document.getElementById("filtro-profesional");
+    const boxFilter = document.getElementById("filtro-box");
+    const agendaRows = document.getElementById("agenda-filas");
+    const selectedAppointment = document.getElementById("cita-seleccionada");
+    const transitionButton = document.getElementById("cambiar-estado");
+    const transitionResult = document.getElementById("resultado-transicion");
+    const slotSummary = document.getElementById("resumen-cupo");
+    const candidateList = document.getElementById("candidatos");
+    const excludedList = document.getElementById("excluidos");
+    const offerPatient = document.getElementById("paciente-oferta");
+    const offerForm = document.getElementById("form-oferta");
+    const offerButton = document.getElementById("registrar-oferta");
+    const metricsPanel = document.getElementById("metricas");
+    const offerHistory = document.getElementById("historial-ofertas");
+
+    let citas = [];
+    let citaSeleccionada = null;
+    let estadoRiesgo = new Map();
+
+    apiBase.value = API_DEFAULT;
+
+    class ApiError extends Error {
+      constructor(status, code) {
+        super(errorText(status, code));
+        this.status = status;
+      }
+    }
+
+    function errorText(status, code) {
+      const messages = {
+        CITA_NO_ENCONTRADA: "No se encontró la cita solicitada.",
+        TRANSICION_NO_PERMITIDA: "La transición de estado no está permitida.",
+        PACIENTE_NO_ES_SIGUIENTE_CANDIDATO: "El paciente no es el siguiente candidato elegible.",
+        CUPO_NO_LIBERADO: "El cupo todavía no está liberado.",
+        CUPO_YA_RECUPERADO: "El cupo ya fue recuperado.",
+        OFERTA_PENDIENTE_EXISTENTE: "Este paciente ya tiene una oferta pendiente.",
+        CUERPO_INVALIDO: "Revise los campos enviados.",
+        PARAMETRO_INVALIDO: "El identificador no tiene un formato válido."
+      };
+      return messages[code] || (status === 409
+        ? "La operación entra en conflicto con el estado actual."
+        : status >= 500
+          ? "El servicio no pudo completar la solicitud."
+          : "No se pudo completar la solicitud. Revise la entrada.");
+    }
+
+    function setNotice(message, kind) {
+      notice.textContent = message;
+      notice.dataset.kind = kind || "";
+    }
+
+    function apiUrl(path) {
+      let base;
+      try {
+        base = new URL(apiBase.value.trim());
+      } catch {
+        throw new ApiError(400, "PARAMETRO_INVALIDO");
+      }
+      if (!["http:", "https:"].includes(base.protocol) || base.username || base.password) {
+        throw new ApiError(400, "PARAMETRO_INVALIDO");
+      }
+      return new URL(path, `${base.origin}/`).toString();
+    }
+
+    async function request(path, options) {
+      let response;
+      try {
+        response = await fetch(apiUrl(path), {
+          cache: "no-store",
+          ...options
+        });
+      } catch {
+        throw new ApiError(503, "SERVICIO_NO_DISPONIBLE");
+      }
+
+      let payload = {};
+      try {
+        payload = await response.json();
+      } catch {
+        if (response.ok) {
+          throw new ApiError(502, "RESPUESTA_INVALIDA");
+        }
+      }
+      if (!response.ok) {
+        const code = payload && typeof payload.error === "string" ? payload.error : "ERROR_API";
+        throw new ApiError(response.status, code);
+      }
+      return payload;
+    }
+
+    function element(tagName, text, className) {
+      const node = document.createElement(tagName);
+      if (text !== undefined) node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    }
+
+    function replaceOptions(select, values, firstLabel) {
+      const firstOption = element("option", firstLabel);
+      firstOption.value = "";
+      select.replaceChildren(firstOption);
+      for (const value of values) {
+        const option = element("option", value);
+        option.value = value;
+        select.append(option);
+      }
+    }
+
+    function formatDate(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return "Fecha no disponible";
+      return new Intl.DateTimeFormat("es-CL", {
+        dateStyle: "short",
+        timeStyle: "short"
+      }).format(date);
+    }
+
+    function stateTag(state) {
+      const label = ESTADOS[state] || "Estado no reconocido";
+      const style = state === "atendida" ? "good"
+        : state === "cancelada" || state === "no_asistio" ? "bad"
+          : state === "llego" ? "warn" : "neutral";
+      return element("span", label, `tag ${style}`);
+    }
+
+    function noDataRow(message) {
+      const row = document.createElement("tr");
+      const cell = element("td", message, "empty");
+      cell.colSpan = 7;
+      row.append(cell);
+      return row;
+    }
+
+    function renderAgenda() {
+      agendaRows.replaceChildren();
+      const selectedProfessional = professionalFilter.value;
+      const selectedBox = boxFilter.value;
+      const visibleAppointments = citas.filter((cita) =>
+        (!selectedProfessional || cita.profesionalId === selectedProfessional)
+        && (!selectedBox || cita.boxId === selectedBox)
+      );
+
+      if (visibleAppointments.length === 0) {
+        agendaRows.append(noDataRow("No hay citas para los filtros seleccionados."));
+        return;
+      }
+
+      for (const cita of visibleAppointments) {
+        const row = document.createElement("tr");
+        if (cita.citaId === citaSeleccionada?.citaId) row.classList.add("selected-row");
+        const cells = [
+          formatDate(cita.fechaHora),
+          cita.citaId,
+          cita.profesionalId,
+          `${cita.centroId} / ${cita.boxId}`,
+          `Código N°231: ${cita.especialidadCodigo}`,
+          null,
+          null
+        ];
+        for (let index = 0; index < cells.length; index += 1) {
+          const value = cells[index];
+          const cell = document.createElement("td");
+          if (index === 5) {
+            cell.append(stateTag(cita.estado));
+          } else if (typeof value === "string") {
+            cell.textContent = value;
+          }
+          row.append(cell);
+        }
+        const actionCell = row.lastElementChild;
+        const selectButton = element("button", "Ver cupo", "secondary");
+        selectButton.type = "button";
+        selectButton.setAttribute("aria-label", `Seleccionar cita ${cita.citaId}`);
+        selectButton.addEventListener("click", () => void seleccionarCita(cita.citaId));
+        actionCell.append(selectButton);
+        agendaRows.append(row);
+      }
+    }
+
+    function updateFilters() {
+      const previousProfessional = professionalFilter.value;
+      const previousBox = boxFilter.value;
+      replaceOptions(
+        professionalFilter,
+        [...new Set(citas.map((cita) => cita.profesionalId).filter(Boolean))].sort(),
+        "Todos",
+      );
+      replaceOptions(
+        boxFilter,
+        [...new Set(citas.map((cita) => cita.boxId).filter(Boolean))].sort(),
+        "Todos",
+      );
+      if ([...professionalFilter.options].some((option) => option.value === previousProfessional)) {
+        professionalFilter.value = previousProfessional;
+      }
+      if ([...boxFilter.options].some((option) => option.value === previousBox)) {
+        boxFilter.value = previousBox;
+      }
+    }
+
+    function renderSelectedAppointment() {
+      transitionButton.disabled = citaSeleccionada === null;
+      if (citaSeleccionada === null) {
+        selectedAppointment.textContent = "Seleccione una cita en la agenda.";
+        selectedAppointment.className = "empty";
+        return;
+      }
+      selectedAppointment.className = "selection-detail";
+      selectedAppointment.textContent =
+        `${citaSeleccionada.citaId} · ${formatDate(citaSeleccionada.fechaHora)} · `
+        + `${citaSeleccionada.centroId} / ${citaSeleccionada.boxId} · `
+        + `Código N°231: ${citaSeleccionada.especialidadCodigo} · `
+        + `Estado: ${ESTADOS[citaSeleccionada.estado] || "No reconocido"}`;
+    }
+
+    function renderCandidates(data) {
+      candidateList.replaceChildren();
+      excludedList.replaceChildren();
+      const eligible = Array.isArray(data.elegibles) ? data.elegibles : [];
+      const excluded = Array.isArray(data.excluidos) ? data.excluidos : [];
+
+      if (eligible.length === 0) {
+        candidateList.append(element("li", "No hay candidatos elegibles.", "empty"));
+      } else {
+        for (const candidate of eligible) {
+          const item = document.createElement("li");
+          const description = element(
+            "span",
+            `${candidate.pacienteId} — prioridad ${candidate.prioridad}, ingreso ${formatDate(candidate.fechaIngreso)}. `,
+          );
+          item.append(description);
+          const risk = estadoRiesgo.get(candidate.pacienteId);
+          if (risk === true) {
+            item.append(element("span", "Riesgo de inasistencia: SÍ (2 o más en 90 días)", "tag bad"));
+          } else if (risk === false) {
+            item.append(element("span", "Riesgo de inasistencia: NO", "tag good"));
+          }
+          const riskButton = element("button", "Evaluar riesgo", "secondary");
+          riskButton.type = "button";
+          riskButton.addEventListener("click", () => void consultarRiesgo(candidate.pacienteId));
+          item.append(document.createTextNode(" "), riskButton);
+          candidateList.append(item);
+        }
+      }
+
+      if (excluded.length === 0) {
+        excludedList.append(element("li", "No hay exclusiones.", "empty"));
+      } else {
+        for (const exclusion of excluded) {
+          const patientId = exclusion.entrada?.pacienteId || "Paciente";
+          const reason = MOTIVOS[exclusion.motivo] || "No cumple criterios de elegibilidad";
+          excludedList.append(element("li", `${patientId}: ${reason}.`));
+        }
+      }
+
+      replaceOptions(
+        offerPatient,
+        eligible.map((candidate) => candidate.pacienteId),
+        "Seleccione un candidato",
+      );
+      offerPatient.disabled = eligible.length === 0 || citaSeleccionada === null;
+      offerButton.disabled = offerPatient.disabled;
+      const next = data.siguienteCandidato?.pacienteId;
+      slotSummary.textContent = next
+        ? `Siguiente candidato según prioridad, antigüedad y desempate: ${next}.`
+        : "No hay siguiente candidato disponible para este cupo.";
+      renderOfferHistory(Array.isArray(data.ofertas) ? data.ofertas : []);
+    }
+
+    function renderOfferHistory(offers) {
+      offerHistory.replaceChildren();
+      if (offers.length === 0) {
+        offerHistory.append(element("li", "Este cupo aún no tiene ofertas registradas.", "empty"));
+        return;
+      }
+      offers.forEach((offer, index) => {
+        const response = RESPUESTAS[offer.respuesta] || "Respuesta no reconocida";
+        const date = formatDate(offer.respondidaEn || offer.ofrecidaEn);
+        offerHistory.append(element("li", `Registro ${index + 1}: ${offer.pacienteId} — ${response} — ${date}.`));
+      });
+    }
+
+    function renderMetrics(metrics) {
+      metricsPanel.replaceChildren();
+      const offers = metrics.ofertasPorEstado || {};
+      const values = [
+        ["Cupos liberados", metrics.cuposLiberados],
+        ["Cupos recuperados", metrics.cuposRecuperados],
+        ["Ofertas pendientes", offers.pendiente],
+        ["Ofertas aceptadas", offers.acepta],
+        ["Ofertas rechazadas", offers.rechaza],
+        ["Ofertas sin respuesta", offers.sin_respuesta],
+        ["Pacientes con riesgo", metrics.pacientesConRiesgoInasistencia]
+      ];
+      for (const [label, value] of values) {
+        const card = element("div", undefined, "metric");
+        card.setAttribute("role", "group");
+        card.append(element("strong", Number.isFinite(value) ? String(value) : "—"));
+        card.append(element("span", label));
+        metricsPanel.append(card);
+      }
+    }
+
+    async function seleccionarCita(citaId) {
+      citaSeleccionada = citas.find((cita) => cita.citaId === citaId) || null;
+      renderAgenda();
+      renderSelectedAppointment();
+      transitionResult.textContent = "Sin cambios solicitados.";
+      if (citaSeleccionada === null) return;
+      await cargarCandidatos(citaId);
+    }
+
+    async function cargarCandidatos(citaId) {
+      try {
+        const data = await request(`/citas/${encodeURIComponent(citaId)}/candidatos`);
+        if (citaSeleccionada?.citaId !== citaId) return;
+        renderCandidates(data);
+      } catch (error) {
+        if (citaSeleccionada?.citaId !== citaId) return;
+        candidateList.replaceChildren(element("li", "No fue posible consultar candidatos.", "empty"));
+        excludedList.replaceChildren(element("li", "No fue posible consultar exclusiones.", "empty"));
+        renderOfferHistory([]);
+        setNotice(error.message, "error");
+      }
+    }
+
+    async function loadCitas() {
+      const data = await request("/citas");
+      citas = Array.isArray(data.citas) ? data.citas : [];
+      updateFilters();
+      renderAgenda();
+      if (citaSeleccionada !== null) {
+        const refreshed = citas.find((cita) => cita.citaId === citaSeleccionada.citaId);
+        citaSeleccionada = refreshed || null;
+      }
+      renderSelectedAppointment();
+      if (citaSeleccionada !== null) {
+        await cargarCandidatos(citaSeleccionada.citaId);
+      }
+    }
+
+    async function refreshAll() {
+      connectButton.disabled = true;
+      setNotice("Actualizando datos del servicio…", "");
+      try {
+        const health = await request("/health");
+        apiState.textContent = `API disponible · ${formatDate(health.fechaReferencia)}`;
+        apiState.className = "tag good";
+        const results = await Promise.all([
+          loadCitas(),
+          request("/metricas")
+        ]);
+        renderMetrics(results[1]);
+        setNotice("Agenda y métricas actualizadas.", "success");
+      } catch (error) {
+        apiState.textContent = "API no disponible";
+        apiState.className = "tag bad";
+        setNotice(error.message, "error");
+      } finally {
+        connectButton.disabled = false;
+      }
+    }
+
+    async function cambiarEstado() {
+      if (citaSeleccionada === null) return;
+      transitionButton.disabled = true;
+      const citaId = citaSeleccionada.citaId;
+      try {
+        const resultado = await request(`/citas/${encodeURIComponent(citaId)}/estado`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ estado: document.getElementById("nuevo-estado").value })
+        });
+        transitionResult.textContent = resultado.cupoLiberado
+          ? "Transición aceptada: cupo liberado (60 minutos o más)."
+          : `Transición aceptada: ${ESTADOS[resultado.cita.estado] || "estado actualizado"}; cupo no liberado.`;
+        setNotice("Estado de cita actualizado.", "success");
+        await refreshAll();
+      } catch (error) {
+        transitionResult.textContent = `Transición rechazada: ${error.message}`;
+        setNotice(error.message, "error");
+      } finally {
+        transitionButton.disabled = citaSeleccionada === null;
+      }
+    }
+
+    async function enviarOferta(event) {
+      event.preventDefault();
+      if (citaSeleccionada === null || !offerPatient.value) {
+        setNotice("Seleccione un cupo y un candidato elegible.", "error");
+        return;
+      }
+      offerButton.disabled = true;
+      try {
+        const data = await request(`/citas/${encodeURIComponent(citaSeleccionada.citaId)}/ofertas`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pacienteId: offerPatient.value,
+            respuesta: document.getElementById("respuesta-oferta").value
+          })
+        });
+        setNotice("Oferta agregada al historial append-only.", "success");
+        if (data.cita?.cupoRecuperado) {
+          setNotice("Oferta aceptada: el cupo quedó marcado como recuperado.", "success");
+        }
+        await refreshAll();
+      } catch (error) {
+        setNotice(error.message, "error");
+      } finally {
+        offerButton.disabled = citaSeleccionada === null || offerPatient.disabled;
+      }
+    }
+
+    async function consultarRiesgo(pacienteId) {
+      try {
+        const data = await request(`/pacientes/${encodeURIComponent(pacienteId)}/riesgo`);
+        estadoRiesgo.set(pacienteId, data.riesgoInasistencia === true);
+        if (citaSeleccionada !== null) await cargarCandidatos(citaSeleccionada.citaId);
+        setNotice(data.riesgoInasistencia
+          ? `${pacienteId}: riesgo de inasistencia (2 o más en 90 días).`
+          : `${pacienteId}: sin riesgo según el historial disponible.`, data.riesgoInasistencia ? "error" : "success");
+      } catch (error) {
+        setNotice(error.message, "error");
+      }
+    }
+
+    connectButton.addEventListener("click", () => void refreshAll());
+    professionalFilter.addEventListener("change", renderAgenda);
+    boxFilter.addEventListener("change", renderAgenda);
+    transitionButton.addEventListener("click", () => void cambiarEstado());
+    offerForm.addEventListener("submit", (event) => void enviarOferta(event));
+    secretarySelect.addEventListener("change", () => {
+      setNotice(`Perfil de demostración seleccionado: ${secretarySelect.value}. No se inició sesión.`, "");
+    });
+
+    void refreshAll();
+  </script>
+</body>
+</html>
