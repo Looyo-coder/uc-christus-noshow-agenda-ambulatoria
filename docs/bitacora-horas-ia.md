@@ -20,6 +20,7 @@
 | Sesión 11 | 2026-12-16 | 21:37-22:07 | 30 | Fase 3 / Arquitectura/Backend | `src/application/noshowService.ts` | Uso de IA para integrar el motor de dominio con repositorio en memoria tipado y reloj inyectable; revisión humana de transiciones, ofertas append-only y métricas. | `git diff --check` y verificación con Node `stripTypeScriptTypes` de exports y flujo de estados, ofertas/rechazo, riesgo y métricas. |
 | Sesión 12 | 2026-12-16 | 21:40-22:10 | 30 | Fase 3 / Arquitectura/Backend | `src/api/server.ts` | Uso de IA para exponer el flujo No-show mediante endpoints HTTP tipados; revisión humana de validación de entradas, errores seguros y dependencias inyectables. | `git diff --check` y verificación Node con `stripTypeScriptTypes` y servidor efímero en puerto `0`, incluyendo `/health`, `/citas`, cambio de estado, `400` por entrada inválida y `/metricas`. |
 | Sesión 13 | 2026-12-16 | 21:43-22:13 | 30 | Fase 3 / UX/UI | `src/ui/index.html` | Uso de IA para crear una interfaz accesible de agenda, lista de espera, ofertas y métricas, conectada a la API; revisión humana de textos claros, seguridad del DOM y ausencia de login o mensajería real. | Verificación Node de estructura HTML, rutas de API, etiquetas de estado textuales, códigos N°231, ausencia de `any` y sintaxis del JavaScript inline; `git diff --check`. |
+| Sesión 14 | 2026-12-16 | 21:46-22:16 | 30 | Fase 3 / Arquitectura/Backend | `src/api/server.ts` | Uso de IA para servir la interfaz desde el mismo servidor con resolución de ruta confinada a `src/ui`; revisión humana de compatibilidad con las rutas JSON y manejo seguro de errores. | Verificación con Node `stripTypeScriptTypes` en servidor efímero: `GET /` y `/ui` devuelven HTML 200, `/health` mantiene JSON 200; ausencia de `any` y `git diff --check`. |
 
 ## Resumen acumulado
 
@@ -38,7 +39,7 @@
 
 | Rol | Minutos efectivos | Horas efectivas |
 |---|---:|---:|
-| Arquitectura/Backend | 440 | 7 h 20 min |
+| Arquitectura/Backend | 410 | 6 h 50 min |
 | Ciberseguridad/Privacidad | 0 | 0 h |
 | QA | 30 | 0 h 30 min |
 | UX/UI | 30 | 0 h 30 min |

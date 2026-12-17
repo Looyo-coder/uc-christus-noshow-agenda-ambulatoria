@@ -1,4 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { readFile, realpath } from "node:fs/promises";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import {
   RELOJ_REFERENCIA_PAQUETE,
   RepositorioNoShowEnMemoria,
@@ -58,6 +60,49 @@ function isRespuestaOferta(value: unknown): value is RespuestaOferta {
 
 function isIdentificador(value: string): boolean {
   return IDENTIFICADOR_VALIDO.test(value);
+}
+
+function isWithinDirectory(directory: string, candidate: string): boolean {
+  const pathFromDirectory = relative(directory, candidate);
+  return (
+    pathFromDirectory === ""
+    || (
+      !isAbsolute(pathFromDirectory)
+      && pathFromDirectory !== ".."
+      && !pathFromDirectory.startsWith(`..${sep}`)
+    )
+  );
+}
+
+async function serveUi(response: ServerResponse): Promise<void> {
+  try {
+    const projectRoot = await realpath(process.cwd());
+    const uiDirectory = resolve(projectRoot, "src", "ui");
+    const actualUiDirectory = await realpath(uiDirectory);
+    if (
+      relative(actualUiDirectory, uiDirectory) !== ""
+      || relative(uiDirectory, actualUiDirectory) !== ""
+    ) {
+      sendJson(response, 404, { error: "UI_NO_ENCONTRADA" });
+      return;
+    }
+
+    const actualUiFile = await realpath(resolve(uiDirectory, "index.html"));
+    if (!isWithinDirectory(actualUiDirectory, actualUiFile)) {
+      sendJson(response, 404, { error: "UI_NO_ENCONTRADA" });
+      return;
+    }
+
+    const html = await readFile(actualUiFile);
+    response.writeHead(200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    response.end(html);
+  } catch {
+    sendJson(response, 404, { error: "UI_NO_ENCONTRADA" });
+  }
 }
 
 function sendJson(
@@ -134,7 +179,7 @@ function parsePath(request: IncomingMessage): { readonly segments: string[] } | 
     if (url.search.length > 0) {
       return { error: "PARAMETROS_NO_ADMITIDOS" };
     }
-    const rawSegments = url.pathname.split("/").slice(1);
+    const rawSegments = url.pathname === "/" ? [] : url.pathname.slice(1).split("/");
     if (rawSegments.some((segment) => segment.length === 0)) {
       return { error: "RUTA_INVALIDA" };
     }
@@ -183,6 +228,15 @@ async function routeRequest(
 
   const { segments } = parsedPath;
   const method = request.method ?? "";
+
+  if (segments.length === 0 || (segments.length === 1 && segments[0] === "ui")) {
+    if (method !== "GET") {
+      sendMethodNotAllowed(response, "GET");
+      return;
+    }
+    await serveUi(response);
+    return;
+  }
 
   if (segments.length === 1 && segments[0] === "health") {
     if (method !== "GET") {
