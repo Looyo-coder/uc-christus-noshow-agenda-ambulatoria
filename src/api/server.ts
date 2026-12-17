@@ -9,10 +9,14 @@ import {
   obtenerMetricasJefa,
   obtenerRiesgoPaciente,
   registrarOfertaCupo,
+  type CitaNoShow,
+  type EstadoInicialNoShow,
+  type HistorialPaciente,
   type Reloj,
   type RepositorioNoShow,
 } from "../application/noshowService.js";
-import type { EstadoCita, RespuestaOferta } from "../domain/noshowEngine.js";
+import type { EstadoCita, RegistroAsistencia, RespuestaOferta } from "../domain/noshowEngine.js";
+import { loadPackageFromDirectory, type PackageData } from "../infrastructure/packageLoader.js";
 
 const MAX_BODY_BYTES = 8_192;
 const ESTADOS_CITA: readonly EstadoCita[] = [
@@ -32,6 +36,15 @@ const RESPUESTAS_OFERTA: readonly RespuestaOferta[] = [
 const IDENTIFICADOR_VALIDO = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 type JsonRecord = Record<string, unknown>;
+
+export interface NoShowServerOptions {
+  readonly packageDir?: string;
+}
+
+interface NoShowServerContext {
+  readonly repositorio: RepositorioNoShow;
+  readonly packageLoaded: boolean;
+}
 
 type ResultadoCuerpoJson =
   | { readonly ok: true; readonly value: unknown }
@@ -60,6 +73,63 @@ function isRespuestaOferta(value: unknown): value is RespuestaOferta {
 
 function isIdentificador(value: string): boolean {
   return IDENTIFICADOR_VALIDO.test(value);
+}
+
+function createRepositoryFromPackage(data: PackageData): RepositorioNoShowEnMemoria {
+  const citas: CitaNoShow[] = data.agenda.map((cita) => ({
+    citaId: cita.citaId,
+    pacienteId: cita.pacienteId,
+    centroId: cita.centroId,
+    especialidadCodigo: cita.especialidadCodigo,
+    boxId: cita.boxId,
+    fechaHora: cita.fechaHora,
+    duracionMin: cita.duracionMin,
+    estado: cita.estado,
+    cupoLiberado: cita.cupoLiberado,
+    cupoRecuperado: false,
+  }));
+  const registrosPorPaciente = new Map<string, RegistroAsistencia[]>();
+  for (const registro of data.historialAsistencia) {
+    const registros = registrosPorPaciente.get(registro.pacienteId) ?? [];
+    registros.push({ fecha: registro.fecha, estadoFinal: registro.estadoFinal });
+    registrosPorPaciente.set(registro.pacienteId, registros);
+  }
+  const historiales: HistorialPaciente[] = [...registrosPorPaciente].map(
+    ([pacienteId, registros]) => ({ pacienteId, registros }),
+  );
+  const estadoInicial: EstadoInicialNoShow = {
+    citas,
+    listaEspera: data.listaEspera,
+    historiales,
+  };
+  return new RepositorioNoShowEnMemoria(estadoInicial);
+}
+
+function initializeServerContext(
+  fallbackRepository: RepositorioNoShow,
+  packageDir: string | undefined,
+): Promise<NoShowServerContext> {
+  if (packageDir === undefined || packageDir.length === 0) {
+    return Promise.resolve({ repositorio: fallbackRepository, packageLoaded: false });
+  }
+
+  return loadPackageFromDirectory(packageDir)
+    .then((result): NoShowServerContext => {
+      if (!result.ok) {
+        console.warn(
+          `No se pudo cargar el paquete CSV (${result.error.code}); se usará el repositorio en memoria.`,
+        );
+        return { repositorio: fallbackRepository, packageLoaded: false };
+      }
+      return {
+        repositorio: createRepositoryFromPackage(result.data),
+        packageLoaded: true,
+      };
+    })
+    .catch((): NoShowServerContext => {
+      console.error("Fallo al inicializar el paquete CSV; se usará el repositorio en memoria.");
+      return { repositorio: fallbackRepository, packageLoaded: false };
+    });
 }
 
 function isWithinDirectory(directory: string, candidate: string): boolean {
@@ -219,6 +289,7 @@ async function routeRequest(
   response: ServerResponse,
   repositorio: RepositorioNoShow,
   reloj: Reloj,
+  packageLoaded: boolean,
 ): Promise<void> {
   const parsedPath = parsePath(request);
   if ("error" in parsedPath) {
@@ -245,12 +316,13 @@ async function routeRequest(
     }
     const fechaReferencia = reloj.now();
     if (!Number.isFinite(fechaReferencia.getTime())) {
-      sendJson(response, 503, { error: "RELOJ_NO_DISPONIBLE" });
+      sendJson(response, 503, { error: "RELOJ_NO_DISPONIBLE", packageLoaded });
       return;
     }
     sendJson(response, 200, {
       estado: "ok",
       fechaReferencia: fechaReferencia.toISOString(),
+      packageLoaded,
     });
     return;
   }
@@ -410,9 +482,14 @@ async function routeRequest(
 export function createNoShowServer(
   repositorio: RepositorioNoShow = new RepositorioNoShowEnMemoria(),
   reloj: Reloj = RELOJ_REFERENCIA_PAQUETE,
+  options: NoShowServerOptions = {},
 ): Server {
+  const packageDir = options.packageDir ?? process.env.NOSHOW_PACKAGE_DIR;
+  const serverContext = initializeServerContext(repositorio, packageDir);
   return createServer((request, response) => {
-    void routeRequest(request, response, repositorio, reloj).catch(() => {
+    void serverContext.then(({ repositorio: activeRepository, packageLoaded }) =>
+      routeRequest(request, response, activeRepository, reloj, packageLoaded),
+    ).catch(() => {
       if (!response.headersSent) {
         sendJson(response, 500, { error: "ERROR_INTERNO" });
       } else {
