@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EstadoCita {
+  agendada
+  confirmada
+  llego
+  atendida
+  cancelada
+  no_asistio
+}
+
+enum PrioridadEspera {
+  Alta
+  Media
+  Baja
+}
+
+enum RespuestaOferta {
+  pendiente
+  acepta
+  rechaza
+  sin_respuesta
+}
+
+enum EstadoFinalHistorial {
+  asistio
+  no_asistio
+  cancelada
+}
+
+model Centro {
+  centroId       String          @id
+  nombre         String
+  codigoDeis     String          @unique
+  regionCodigo   String
+  comunaCodigo   String
+  boxes          Box[]
+  citas          Cita[]
+  listasEspera   ListaEspera[]
+}
+
+model Profesional {
+  profesionalId      String   @id
+  nombre             String?
+  especialidadCodigo String
+  citas              Cita[]
+}
+
+model Box {
+  boxId     String   @id
+  centroId  String
+  centro    Centro   @relation(fields: [centroId], references: [centroId])
+  citas     Cita[]
+}
+
+model Paciente {
+  pacienteId       String               @id
+  tipoIdentificador Int                  @default(7)
+  citas            Cita[]
+  listasEspera     ListaEspera[]
+  ofertas          OfertaCupo[]
+  historial        HistorialAsistencia[]
+}
+
+model Cita {
+  citaId             String       @id
+  fechaHora          DateTime
+  duracionMin        Int
+  profesionalId      String
+  profesional        Profesional  @relation(fields: [profesionalId], references: [profesionalId])
+  boxId              String
+  box                Box          @relation(fields: [boxId], references: [boxId])
+  centroId           String
+  centro             Centro       @relation(fields: [centroId], references: [centroId])
+  especialidad       String
+  especialidadCodigo String
+  tipoConsultaCodigo String
+  pacienteId         String
+  paciente           Paciente     @relation(fields: [pacienteId], references: [pacienteId])
+  estado             EstadoCita
+  canceladaEn        DateTime?
+  cupoLiberado       Boolean      @default(false)
+  ofertas            OfertaCupo[]
+
+  @@unique([boxId, fechaHora])
+  @@index([centroId, especialidadCodigo, fechaHora])
+}
+
+model ListaEspera {
+  id                 String          @id @default(cuid())
+  pacienteId         String
+  paciente           Paciente        @relation(fields: [pacienteId], references: [pacienteId])
+  tipoIdentificador  Int             @default(7)
+  especialidad       String
+  especialidadCodigo String
+  prioridad          PrioridadEspera
+  fechaIngreso       DateTime
+  centroId           String
+  centro             Centro          @relation(fields: [centroId], references: [centroId])
+  activa             Boolean         @default(true)
+
+  @@index([centroId, especialidadCodigo, activa, prioridad, fechaIngreso])
+}
+
+model OfertaCupo {
+  /// Registro append-only de R5: no agregar borrado lógico ni exponer borrado físico.
+  id           String          @id @default(cuid())
+  citaId       String
+  cita         Cita            @relation(fields: [citaId], references: [citaId])
+  pacienteId   String
+  paciente     Paciente        @relation(fields: [pacienteId], references: [pacienteId])
+  ofrecidaEn   DateTime
+  respuesta    RespuestaOferta
+  respondidaEn DateTime?
+
+  @@index([citaId, ofrecidaEn])
+  @@index([pacienteId, ofrecidaEn])
+}
+
+model HistorialAsistencia {
+  id         String               @id @default(cuid())
+  pacienteId String
+  paciente   Paciente             @relation(fields: [pacienteId], references: [pacienteId])
+  fecha      DateTime
+  estadoFinal EstadoFinalHistorial
+
+  @@index([pacienteId, estadoFinal, fecha])
+}

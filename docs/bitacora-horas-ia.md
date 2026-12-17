@@ -13,6 +13,7 @@
 | Sesión 4 | 2026-12-16 | 21:20-21:50 | 30 | Fase 1 / Arquitectura/Backend | `package.json` | Uso de IA para configurar scripts, dependencias y metadatos del proyecto Node.js/TypeScript; la configuración fue revisada y aprobada mediante supervisión humana. | Validación JSON, revisión de scripts requeridos y comprobación de dependencias y dependencias de desarrollo. |
 | Sesión 5 | 2026-12-16 | 21:21-21:51 | 30 | Fase 1 / Arquitectura/Backend | `tsconfig.json` | Uso de IA para configurar las opciones estrictas de TypeScript sin `any`; la configuración fue revisada y aprobada mediante supervisión humana. | Validación JSON y comprobación de opciones, inclusiones y exclusiones requeridas. |
 | Sesión 6 | 2026-12-16 | 21:25-21:55 | 30 | Fase 1 / Arquitectura/Backend | `docker-compose.yml` | Uso de IA para configurar PostgreSQL en Docker Compose con valores por defecto locales de desarrollo; la configuración y los límites de credenciales fueron revisados por una persona. | `docker compose config -q`; el chequeo `docker ps` inicial no pudo conectarse porque Docker Desktop no estaba disponible. |
+| Sesión 7 | 2026-12-16 | 21:27-21:57 | 30 | Fase 1 / Arquitectura/Backend | `prisma/schema.prisma` | Uso de IA para definir enums, modelos relacionales, relaciones e índices; el esquema fue revisado por una persona y no incluye credenciales en código. | Validación estática de sintaxis y campos requeridos; `npx prisma validate` no se ejecutó porque no hay `node_modules` ni Prisma instalado y no se instalaron dependencias innecesarias. |
 
 ## Resumen acumulado
 
@@ -21,22 +22,22 @@
 | Fase | Minutos efectivos | Horas efectivas |
 |---|---:|---:|
 | Fase 0 | 210 | 3 h 30 min |
-| Fase 1 | 90 | 1 h 30 min |
+| Fase 1 | 120 | 2 h |
 | Fase 2 | 0 | 0 h |
 | Fase 3 | 0 | 0 h |
 | Fase 4 | 0 | 0 h |
-| **Total** | **300** | **5 h** |
+| **Total** | **330** | **5 h 30 min** |
 
 ### Por rol
 
 | Rol | Minutos efectivos | Horas efectivas |
 |---|---:|---:|
-| Arquitectura/Backend | 210 | 3 h 30 min |
+| Arquitectura/Backend | 240 | 4 h |
 | Ciberseguridad/Privacidad | 0 | 0 h |
 | QA | 0 | 0 h |
 | UX/UI | 0 | 0 h |
 | Documentacion | 90 | 1 h 30 min |
-| **Total** | **300** | **5 h** |
+| **Total** | **330** | **5 h 30 min** |
 
 ## Criterios de auditoria de uso de IA
 
