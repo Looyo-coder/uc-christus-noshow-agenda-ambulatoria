@@ -16,6 +16,7 @@
 | Sesión 7 | 2026-12-16 | 21:27-21:57 | 30 | Fase 1 / Arquitectura/Backend | `prisma/schema.prisma` | Uso de IA para definir enums, modelos relacionales, relaciones e índices; el esquema fue revisado por una persona y no incluye credenciales en código. | Validación estática de sintaxis y campos requeridos; `npx prisma validate` no se ejecutó porque no hay `node_modules` ni Prisma instalado y no se instalaron dependencias innecesarias. |
 | Sesión 8 | 2026-12-16 | 21:29-22:19 | 50 | Fase 1 / Arquitectura/Backend | `prisma/seed.ts` | Uso de IA para implementar una carga idempotente y validada de CSV, con creación de relaciones y códigos de especialidad; el código fue revisado bajo supervisión humana y no contiene `any`. | Verificación estática de TypeScript, parsing CSV, validaciones de campos y estrategia idempotente. No se ejecutó contra una BD viva: faltan dependencias instaladas, contenedor PostgreSQL activo y los CSV del paquete en el workspace. |
 | Sesión 9 | 2026-12-16 | 21:32-22:02 | 30 | Fase 2 / Arquitectura/Backend | `src/domain/noshowEngine.ts` | Uso de IA para implementar funciones puras de transiciones, elegibilidad, ofertas inmutables y riesgo de inasistencia; revisión humana de reglas y resultados tipados, sin `any`. | Verificación estructural con Node de funciones exportadas, reglas R1-R7/CA1-CA5, ausencia de `any` y actualización de bitácora; `git diff --check`. |
+| Sesión 10 | 2026-12-16 | 21:35-22:05 | 30 | Fase 2 / QA | `tests/noshowEngine.test.ts` (y ajuste CA2 en `src/domain/noshowEngine.ts`, autorizado por el usuario) | Uso de IA para cubrir reglas CA1-CA5 y casos CIT-0068/CIT-0088; se corrigió el avance de candidato después de rechazo, con revisión humana. | `node --test tests/noshowEngine.test.ts`; `git diff --check`. |
 
 ## Resumen acumulado
 
@@ -25,10 +26,10 @@
 |---|---:|---:|
 | Fase 0 | 210 | 3 h 30 min |
 | Fase 1 | 170 | 2 h 50 min |
-| Fase 2 | 30 | 0 h 30 min |
+| Fase 2 | 60 | 1 h |
 | Fase 3 | 0 | 0 h |
 | Fase 4 | 0 | 0 h |
-| **Total** | **410** | **6 h 50 min** |
+| **Total** | **440** | **7 h 20 min** |
 
 ### Por rol
 
@@ -36,10 +37,10 @@
 |---|---:|---:|
 | Arquitectura/Backend | 320 | 5 h 20 min |
 | Ciberseguridad/Privacidad | 0 | 0 h |
-| QA | 0 | 0 h |
+| QA | 30 | 0 h 30 min |
 | UX/UI | 0 | 0 h |
 | Documentacion | 90 | 1 h 30 min |
-| **Total** | **410** | **6 h 50 min** |
+| **Total** | **440** | **7 h 20 min** |
 
 ## Criterios de auditoria de uso de IA
 
