@@ -298,6 +298,11 @@ export function getNextEligibleCandidate(
       .filter((oferta) => oferta.respuesta === "rechaza")
       .map((oferta) => oferta.pacienteId),
   );
+  const sinRespuesta = new Set(
+    ofertas
+      .filter((oferta) => oferta.respuesta === "sin_respuesta")
+      .map((oferta) => oferta.pacienteId),
+  );
   // Sin TTL de oferta definido, solo una oferta pendiente y no respondida hasta la referencia bloquea.
   const ofertasPendientes = new Set(
     ofertas
@@ -318,6 +323,7 @@ export function getNextEligibleCandidate(
         entrada.activa
         && !aceptaron.has(entrada.pacienteId)
         && !rechazaron.has(entrada.pacienteId)
+        && !sinRespuesta.has(entrada.pacienteId)
         && !ofertasPendientes.has(entrada.pacienteId),
     ) ?? null
   );

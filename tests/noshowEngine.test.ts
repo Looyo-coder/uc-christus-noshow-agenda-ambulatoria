@@ -91,6 +91,37 @@ test("CA2 conserva ofertas previas y pasa al siguiente candidato tras un rechazo
   );
 });
 
+test("R5 pasa al siguiente candidato tras sin_respuesta y conserva las ofertas previas", () => {
+  const entradas = [
+    crearEntrada("PAC-014", "Alta", "2026-12-01T00:00:00"),
+    crearEntrada("PAC-022", "Alta", "2026-11-28T00:00:00"),
+  ];
+  const ofertasPrevias = [
+    {
+      pacienteId: "PAC-099",
+      ofrecidaEn: new Date("2026-12-16T08:00:00"),
+      respuesta: "sin_respuesta" as const,
+      respondidaEn: new Date("2026-12-16T08:00:00"),
+    },
+  ];
+  const ofertasActualizadas = appendOffer(ofertasPrevias, {
+    pacienteId: "PAC-022",
+    ofrecidaEn: FECHA_REFERENCIA,
+    respuesta: "sin_respuesta",
+    respondidaEn: FECHA_REFERENCIA,
+  });
+
+  assert.equal(ofertasPrevias.length, 1);
+  assert.equal(ofertasActualizadas.length, 2);
+  assert.equal(ofertasActualizadas[0]?.pacienteId, "PAC-099");
+  assert.equal(ofertasActualizadas[1]?.pacienteId, "PAC-022");
+  assert.equal(ofertasActualizadas[1]?.respuesta, "sin_respuesta");
+  assert.equal(
+    getNextEligibleCandidate(entradas, ofertasActualizadas, FECHA_REFERENCIA)?.pacienteId,
+    "PAC-014",
+  );
+});
+
 test("CA3 libera solo cancelaciones con al menos 60 minutos de anticipación", () => {
   const cita = { estado: "agendada" as const, fechaHora: new Date("2026-12-17T10:00:00") };
 
