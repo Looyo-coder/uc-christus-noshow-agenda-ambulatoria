@@ -200,7 +200,7 @@
     .panel h3 { margin: 1rem 0 .5rem; font-size: 1.02rem; }
     .filters {
       display: grid;
-      grid-template-columns: repeat(2, minmax(200px, 1fr));
+      grid-template-columns: repeat(3, minmax(160px, 1fr));
       gap: .75rem;
       margin-bottom: .85rem;
     }
@@ -230,7 +230,7 @@
     .table-wrap { overflow-x: auto; }
     table {
       width: 100%;
-      min-width: 780px;
+      min-width: 920px;
       border-collapse: collapse;
       font-size: .94rem;
     }
@@ -373,18 +373,25 @@
     <div class="layout">
       <section class="panel" id="agenda" aria-labelledby="agenda-titulo">
         <h2 id="agenda-titulo">Agenda</h2>
-        <div class="filters" aria-label="Filtros de agenda en dos pasos">
+        <div class="filters" aria-label="Filtros de agenda en tres pasos">
           <div class="filter-step">
             <span class="step-index" aria-hidden="true">1</span>
             <div class="form-field">
-              <label for="filtro-profesional">Paso 1 · Profesional</label>
-              <select id="filtro-profesional"><option value="">Todos</option></select>
+              <label for="filtro-fecha">Paso 1 · Fecha</label>
+              <select id="filtro-fecha"><option value="">Todas</option></select>
             </div>
           </div>
           <div class="filter-step">
             <span class="step-index" aria-hidden="true">2</span>
             <div class="form-field">
-              <label for="filtro-box">Paso 2 · Box</label>
+              <label for="filtro-profesional">Paso 2 · Profesional</label>
+              <select id="filtro-profesional"><option value="">Todos</option></select>
+            </div>
+          </div>
+          <div class="filter-step">
+            <span class="step-index" aria-hidden="true">3</span>
+            <div class="form-field">
+              <label for="filtro-box">Paso 3 · Box</label>
               <select id="filtro-box"><option value="">Todos</option></select>
             </div>
           </div>
@@ -400,6 +407,7 @@
                 <th scope="col">Centro / box</th>
                 <th scope="col">Especialidad</th>
                 <th scope="col">Estado</th>
+                <th scope="col">Riesgo de inasistencia</th>
                 <th scope="col">Acción</th>
               </tr>
             </thead>
@@ -512,6 +520,7 @@
     const apiState = document.getElementById("estado-api");
     const notice = document.getElementById("aviso");
     const secretarySelect = document.getElementById("secretaria");
+    const dateFilter = document.getElementById("filtro-fecha");
     const professionalFilter = document.getElementById("filtro-profesional");
     const boxFilter = document.getElementById("filtro-box");
     const agendaRows = document.getElementById("agenda-filas");
@@ -530,6 +539,7 @@
     let citas = [];
     let citaSeleccionada = null;
     let estadoRiesgo = new Map();
+    const consultasRiesgo = new Map();
 
     apiBase.value = API_DEFAULT;
 
@@ -629,6 +639,21 @@
       }).format(date);
     }
 
+    function fechaAgenda(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return "";
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Santiago",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(date);
+      const year = parts.find((part) => part.type === "year")?.value;
+      const month = parts.find((part) => part.type === "month")?.value;
+      const day = parts.find((part) => part.type === "day")?.value;
+      return year && month && day ? `${year}-${month}-${day}` : "";
+    }
+
     function stateTag(state) {
       const label = ESTADOS[state] || "Estado no reconocido";
       const style = state === "atendida" ? "good"
@@ -640,17 +665,19 @@
     function noDataRow(message) {
       const row = document.createElement("tr");
       const cell = element("td", message, "empty");
-      cell.colSpan = 7;
+      cell.colSpan = 8;
       row.append(cell);
       return row;
     }
 
     function renderAgenda() {
       agendaRows.replaceChildren();
+      const selectedDate = dateFilter.value;
       const selectedProfessional = professionalFilter.value;
       const selectedBox = boxFilter.value;
       const visibleAppointments = citas.filter((cita) =>
-        (!selectedProfessional || cita.profesionalId === selectedProfessional)
+        (!selectedDate || fechaAgenda(cita.fechaHora) === selectedDate)
+        && (!selectedProfessional || cita.profesionalId === selectedProfessional)
         && (!selectedBox || cita.boxId === selectedBox)
       );
 
@@ -669,6 +696,7 @@
           `${cita.centroId} / ${cita.boxId}`,
           `Código N°231: ${cita.especialidadCodigo}`,
           null,
+          null,
           null
         ];
         for (let index = 0; index < cells.length; index += 1) {
@@ -676,6 +704,15 @@
           const cell = document.createElement("td");
           if (index === 5) {
             cell.append(stateTag(cita.estado));
+          } else if (index === 6) {
+            const riesgo = estadoRiesgo.get(cita.pacienteId);
+            cell.append(
+              riesgo === true
+                ? element("span", "Riesgo alto", "tag bad")
+                : riesgo === false
+                  ? element("span", "Sin riesgo", "tag good")
+                  : element("span", "Riesgo no disponible", "tag neutral"),
+            );
           } else if (typeof value === "string") {
             cell.textContent = value;
           }
@@ -692,8 +729,14 @@
     }
 
     function updateFilters() {
+      const previousDate = dateFilter.value;
       const previousProfessional = professionalFilter.value;
       const previousBox = boxFilter.value;
+      replaceOptions(
+        dateFilter,
+        [...new Set(citas.map((cita) => fechaAgenda(cita.fechaHora)).filter(Boolean))].sort(),
+        "Todas",
+      );
       replaceOptions(
         professionalFilter,
         [...new Set(citas.map((cita) => cita.profesionalId).filter(Boolean))].sort(),
@@ -704,6 +747,9 @@
         [...new Set(citas.map((cita) => cita.boxId).filter(Boolean))].sort(),
         "Todos",
       );
+      if ([...dateFilter.options].some((option) => option.value === previousDate)) {
+        dateFilter.value = previousDate;
+      }
       if ([...professionalFilter.options].some((option) => option.value === previousProfessional)) {
         professionalFilter.value = previousProfessional;
       }
@@ -842,6 +888,7 @@
       const data = await request("/citas");
       citas = Array.isArray(data.citas) ? data.citas : [];
       updateFilters();
+      const erroresRiesgo = await cargarRiesgosAgenda();
       renderAgenda();
       if (citaSeleccionada !== null) {
         const refreshed = citas.find((cita) => cita.citaId === citaSeleccionada.citaId);
@@ -851,6 +898,39 @@
       if (citaSeleccionada !== null) {
         await cargarCandidatos(citaSeleccionada.citaId);
       }
+      return erroresRiesgo;
+    }
+
+    async function obtenerRiesgoPaciente(pacienteId) {
+      const data = await request(`/pacientes/${encodeURIComponent(pacienteId)}/riesgo`);
+      if (typeof data.riesgoInasistencia !== "boolean") {
+        throw new ApiError(502, "RESPUESTA_INVALIDA");
+      }
+      estadoRiesgo.set(pacienteId, data.riesgoInasistencia);
+      return data.riesgoInasistencia;
+    }
+
+    function cargarRiesgoAutomatico(pacienteId) {
+      if (estadoRiesgo.has(pacienteId)) {
+        return Promise.resolve(estadoRiesgo.get(pacienteId));
+      }
+      const consultaExistente = consultasRiesgo.get(pacienteId);
+      if (consultaExistente) return consultaExistente;
+
+      const consulta = obtenerRiesgoPaciente(pacienteId)
+        .finally(() => consultasRiesgo.delete(pacienteId));
+      consultasRiesgo.set(pacienteId, consulta);
+      return consulta;
+    }
+
+    async function cargarRiesgosAgenda() {
+      const pacientes = [...new Set(
+        citas
+          .map((cita) => cita.pacienteId)
+          .filter((pacienteId) => typeof pacienteId === "string" && pacienteId.length > 0),
+      )];
+      const resultados = await Promise.allSettled(pacientes.map(cargarRiesgoAutomatico));
+      return resultados.filter((resultado) => resultado.status === "rejected").length;
     }
 
     async function refreshAll() {
@@ -860,12 +940,17 @@
         const health = await request("/health");
         apiState.textContent = `API disponible · ${formatDate(health.fechaReferencia)}`;
         apiState.className = "tag good";
-        const results = await Promise.all([
+        const [erroresRiesgo, metricas] = await Promise.all([
           loadCitas(),
           request("/metricas")
         ]);
-        renderMetrics(results[1]);
-        setNotice("Agenda y métricas actualizadas.", "success");
+        renderMetrics(metricas);
+        setNotice(
+          erroresRiesgo > 0
+            ? `Agenda y métricas actualizadas; riesgo no disponible para ${erroresRiesgo} paciente(s).`
+            : "Agenda y métricas actualizadas.",
+          erroresRiesgo > 0 ? "error" : "success",
+        );
       } catch (error) {
         apiState.textContent = "API no disponible";
         apiState.className = "tag bad";
@@ -928,18 +1013,19 @@
 
     async function consultarRiesgo(pacienteId) {
       try {
-        const data = await request(`/pacientes/${encodeURIComponent(pacienteId)}/riesgo`);
-        estadoRiesgo.set(pacienteId, data.riesgoInasistencia === true);
+        const riesgoInasistencia = await obtenerRiesgoPaciente(pacienteId);
+        renderAgenda();
         if (citaSeleccionada !== null) await cargarCandidatos(citaSeleccionada.citaId);
-        setNotice(data.riesgoInasistencia
+        setNotice(riesgoInasistencia
           ? `${pacienteId}: riesgo de inasistencia (2 o más en 90 días).`
-          : `${pacienteId}: sin riesgo según el historial disponible.`, data.riesgoInasistencia ? "error" : "success");
+          : `${pacienteId}: sin riesgo según el historial disponible.`, riesgoInasistencia ? "error" : "success");
       } catch (error) {
         setNotice(error.message, "error");
       }
     }
 
     connectButton.addEventListener("click", () => void refreshAll());
+    dateFilter.addEventListener("change", renderAgenda);
     professionalFilter.addEventListener("change", renderAgenda);
     boxFilter.addEventListener("change", renderAgenda);
     transitionButton.addEventListener("click", () => void cambiarEstado());
