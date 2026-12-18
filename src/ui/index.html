@@ -9,23 +9,25 @@
     :root {
       color-scheme: light;
       font-family: "Segoe UI", Arial, sans-serif;
-      color: #172b3a;
-      background: #f3f6f8;
+      color: #241a2d;
+      background: #f4f1f7;
       font-synthesis: none;
       text-rendering: optimizeLegibility;
-      --ink: #172b3a;
-      --muted: #526676;
-      --line: #cbd6de;
-      --surface: #fff;
-      --brand: #075e70;
-      --brand-dark: #064653;
-      --good-bg: #e4f4ec;
-      --good-ink: #145a37;
-      --warn-bg: #fff3d4;
-      --warn-ink: #684500;
+      --uc-purple: #4b286d;
+      --uc-blue: #005a9c;
+      --uc-surface: #fff;
+      --uc-border: #d3cadc;
+      --ink: #241a2d;
+      --muted: #51485a;
+      --surface-soft: #f8f6fa;
+      --purple-deep: #35194f;
+      --good-bg: #e7f4eb;
+      --good-ink: #14532d;
+      --warn-bg: #fff4d6;
+      --warn-ink: #664800;
       --bad-bg: #fde8e7;
-      --bad-ink: #842521;
-      --focus: #005fcc;
+      --bad-ink: #8b1e1a;
+      --focus: #005a9c;
     }
 
     * { box-sizing: border-box; }
@@ -49,7 +51,7 @@
       left: 1rem;
       top: -5rem;
       padding: .65rem 1rem;
-      background: var(--surface);
+      background: var(--uc-surface);
       color: var(--ink);
       z-index: 2;
     }
@@ -58,12 +60,41 @@
 
     header {
       color: #fff;
-      background: var(--brand-dark);
-      padding: 1.25rem clamp(1rem, 3vw, 2.5rem);
+      background: linear-gradient(115deg, var(--purple-deep), var(--uc-purple));
+      border-bottom: .3rem solid var(--uc-blue);
+      padding: 1.1rem clamp(1rem, 3vw, 2.5rem);
     }
 
-    header h1 { margin: 0; font-size: clamp(1.35rem, 2vw, 1.8rem); }
-    header p { margin: .25rem 0 0; color: #e0f0f3; }
+    .header-content {
+      max-width: 1500px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .eyebrow {
+      margin: 0 0 .1rem;
+      color: #f0e8f6;
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .09em;
+    }
+
+    header h1 { margin: 0; font-size: clamp(1.4rem, 2.5vw, 2rem); }
+    header .header-subtitle { margin: .2rem 0 0; color: #f0e8f6; }
+
+    .demo-badge {
+      margin: 0;
+      padding: .55rem .85rem;
+      border: 2px solid #fff;
+      border-radius: 999px;
+      color: var(--purple-deep);
+      background: #fff;
+      font-weight: 750;
+      text-align: center;
+    }
 
     main {
       max-width: 1500px;
@@ -72,11 +103,12 @@
     }
 
     .toolbar, .panel {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: .65rem;
+      background: var(--uc-surface);
+      border: 1px solid var(--uc-border);
+      border-radius: .8rem;
       padding: 1rem;
       margin-bottom: 1rem;
+      box-shadow: 0 2px 8px rgb(53 25 79 / 6%);
     }
 
     .toolbar-grid {
@@ -90,27 +122,27 @@
     label, legend { font-weight: 650; }
     input, select {
       width: 100%;
-      min-height: 2.65rem;
+      min-height: 2.75rem;
       padding: .45rem .6rem;
-      border: 1px solid #8799a6;
-      border-radius: .35rem;
+      border: 1px solid #756780;
+      border-radius: .45rem;
       color: var(--ink);
-      background: #fff;
+      background: var(--uc-surface);
     }
 
     button {
-      min-height: 2.65rem;
-      border: 1px solid var(--brand);
-      border-radius: .35rem;
+      min-height: 2.75rem;
+      border: 1px solid var(--uc-purple);
+      border-radius: .45rem;
       padding: .45rem .85rem;
       color: #fff;
-      background: var(--brand);
+      background: var(--uc-purple);
       font-weight: 650;
     }
 
-    button:hover { background: var(--brand-dark); }
-    button.secondary { color: var(--brand-dark); background: #fff; }
-    button.secondary:hover { background: #eaf3f5; }
+    button:hover { background: var(--purple-deep); }
+    button.secondary { color: var(--purple-deep); background: var(--uc-surface); }
+    button.secondary:hover { background: #f0eaf5; }
     button:disabled { cursor: not-allowed; opacity: .6; }
 
     .help, .muted { color: var(--muted); font-size: .92rem; }
@@ -125,6 +157,30 @@
     .notice[data-kind="error"] { color: var(--bad-ink); }
     .notice[data-kind="success"] { color: var(--good-ink); }
 
+    .section-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .35rem;
+      margin: 0 0 1rem;
+      border-bottom: 2px solid var(--uc-border);
+    }
+
+    .section-tabs a {
+      display: inline-flex;
+      min-height: 2.75rem;
+      align-items: center;
+      padding: .5rem .85rem;
+      border: 1px solid var(--uc-border);
+      border-bottom: 0;
+      border-radius: .55rem .55rem 0 0;
+      color: var(--purple-deep);
+      background: var(--uc-surface);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .section-tabs a:hover { color: #fff; background: var(--uc-purple); }
+
     .layout {
       display: grid;
       grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
@@ -132,13 +188,43 @@
       align-items: start;
     }
 
-    .panel h2 { margin: 0 0 .75rem; font-size: 1.2rem; }
+    .panel { border-top: 3px solid var(--uc-purple); }
+    .panel h2 {
+      margin: 0 0 .75rem;
+      padding-bottom: .55rem;
+      border-bottom: 1px solid var(--uc-border);
+      color: var(--purple-deep);
+      font-size: 1.2rem;
+    }
+
     .panel h3 { margin: 1rem 0 .5rem; font-size: 1.02rem; }
     .filters {
       display: grid;
-      grid-template-columns: repeat(2, minmax(150px, 240px));
+      grid-template-columns: repeat(2, minmax(200px, 1fr));
       gap: .75rem;
       margin-bottom: .85rem;
+    }
+
+    .filter-step {
+      display: grid;
+      grid-template-columns: 2rem minmax(0, 1fr);
+      align-items: center;
+      gap: .65rem;
+      padding: .65rem;
+      border: 1px solid var(--uc-border);
+      border-radius: .6rem;
+      background: var(--surface-soft);
+    }
+
+    .step-index {
+      display: grid;
+      width: 2rem;
+      height: 2rem;
+      place-items: center;
+      border-radius: 50%;
+      color: #fff;
+      background: var(--uc-blue);
+      font-weight: 750;
     }
 
     .table-wrap { overflow-x: auto; }
@@ -159,10 +245,10 @@
       text-align: left;
       vertical-align: top;
       padding: .6rem .5rem;
-      border-bottom: 1px solid var(--line);
+      border-bottom: 1px solid var(--uc-border);
     }
 
-    th { background: #edf2f5; }
+    th { color: var(--purple-deep); background: #f0ebf4; }
     .tag {
       display: inline-block;
       border: 1px solid currentColor;
@@ -176,22 +262,24 @@
     .tag.good { color: var(--good-ink); background: var(--good-bg); }
     .tag.warn { color: var(--warn-ink); background: var(--warn-bg); }
     .tag.bad { color: var(--bad-ink); background: var(--bad-bg); }
-    .tag.neutral { color: #334b5b; background: #edf2f5; }
+    .tag.neutral { color: #3e3348; background: #f0ebf4; }
 
     .selected-row { outline: 2px solid var(--focus); outline-offset: -2px; }
     .selection-detail {
       padding: .7rem;
-      background: #f2f7f8;
-      border-left: 4px solid var(--brand);
+      background: #f3eff7;
+      border-left: 4px solid var(--uc-blue);
       margin: .7rem 0;
     }
 
     .action-row {
       display: grid;
-      grid-template-columns: minmax(150px, 1fr) minmax(160px, 1fr) auto;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: .65rem;
       align-items: end;
     }
+
+    .action-row > button { justify-self: start; }
 
     .list { margin: .35rem 0; padding-left: 1.3rem; }
     .list li { margin: .35rem 0; }
@@ -203,16 +291,16 @@
 
     .metric {
       padding: .7rem;
-      border: 1px solid var(--line);
+      border: 1px solid var(--uc-border);
       border-radius: .4rem;
-      background: #fafcfd;
+      background: var(--surface-soft);
     }
 
     .metric strong { display: block; font-size: 1.4rem; }
     .metric span { color: var(--muted); font-size: .9rem; }
     .history-entry {
       padding: .45rem 0;
-      border-bottom: 1px solid var(--line);
+      border-bottom: 1px solid var(--uc-border);
     }
 
     .empty { color: var(--muted); font-style: italic; }
@@ -231,6 +319,10 @@
 
     @media (max-width: 560px) {
       .toolbar-grid, .filters, .action-row { grid-template-columns: 1fr; }
+      .header-content { align-items: flex-start; flex-direction: column; }
+      .demo-badge { border-radius: .55rem; }
+      .section-tabs { gap: .25rem; }
+      .section-tabs a { flex: 1 1 auto; justify-content: center; padding-inline: .55rem; }
       .metrics { grid-template-columns: 1fr 1fr; }
       .panel { padding: .8rem; }
     }
@@ -239,8 +331,14 @@
 <body>
   <a class="skip-link" href="#contenido">Saltar al contenido principal</a>
   <header>
-    <h1>Agenda ambulatoria | Gestión de no-show</h1>
-    <p>Problema 1 · Vista operativa de agenda, lista de espera y seguimiento</p>
+    <div class="header-content">
+      <div>
+        <p class="eyebrow">UC CHRISTUS · AGENDA AMBULATORIA</p>
+        <h1>Gestión de no-show</h1>
+        <p class="header-subtitle">Vista operativa de agenda, lista de espera y seguimiento</p>
+      </div>
+      <p class="demo-badge">Demo académica — Problema 1</p>
+    </div>
   </header>
 
   <main id="contenido">
@@ -265,17 +363,30 @@
       <p id="aviso" class="notice" role="status" aria-live="polite"></p>
     </section>
 
+    <nav class="section-tabs" aria-label="Secciones de la demostración">
+      <a href="#agenda">Agenda</a>
+      <a href="#gestion-cita">Cita seleccionada</a>
+      <a href="#lista-espera">Lista de espera</a>
+      <a href="#panel-jefa">Panel de la jefa</a>
+    </nav>
+
     <div class="layout">
-      <section class="panel" aria-labelledby="agenda-titulo">
+      <section class="panel" id="agenda" aria-labelledby="agenda-titulo">
         <h2 id="agenda-titulo">Agenda</h2>
-        <div class="filters">
-          <div class="form-field">
-            <label for="filtro-profesional">Filtrar por profesional</label>
-            <select id="filtro-profesional"><option value="">Todos</option></select>
+        <div class="filters" aria-label="Filtros de agenda en dos pasos">
+          <div class="filter-step">
+            <span class="step-index" aria-hidden="true">1</span>
+            <div class="form-field">
+              <label for="filtro-profesional">Paso 1 · Profesional</label>
+              <select id="filtro-profesional"><option value="">Todos</option></select>
+            </div>
           </div>
-          <div class="form-field">
-            <label for="filtro-box">Filtrar por box</label>
-            <select id="filtro-box"><option value="">Todos</option></select>
+          <div class="filter-step">
+            <span class="step-index" aria-hidden="true">2</span>
+            <div class="form-field">
+              <label for="filtro-box">Paso 2 · Box</label>
+              <select id="filtro-box"><option value="">Todos</option></select>
+            </div>
           </div>
         </div>
         <div class="table-wrap">
@@ -300,7 +411,7 @@
       </section>
 
       <div>
-        <section class="panel" aria-labelledby="cita-titulo">
+        <section class="panel" id="gestion-cita" aria-labelledby="cita-titulo">
           <h2 id="cita-titulo">Cita seleccionada</h2>
           <p id="cita-seleccionada" class="empty">Seleccione una cita en la agenda.</p>
           <div class="action-row">
@@ -319,7 +430,7 @@
           </div>
         </section>
 
-        <section class="panel" aria-labelledby="espera-titulo">
+        <section class="panel" id="lista-espera" aria-labelledby="espera-titulo">
           <h2 id="espera-titulo">Lista de espera y ofertas</h2>
           <div id="resumen-cupo" class="selection-detail">Seleccione una cita para evaluar el cupo.</div>
           <h3>Candidatos elegibles</h3>
@@ -349,7 +460,7 @@
           <p class="help">Cada registro se agrega al historial append-only; no se reemplazan ni borran ofertas anteriores.</p>
         </section>
 
-        <section class="panel" aria-labelledby="jefa-titulo">
+        <section class="panel" id="panel-jefa" aria-labelledby="jefa-titulo">
           <h2 id="jefa-titulo">Panel de la jefa | “Suma si...”</h2>
           <div id="metricas" class="metrics" aria-live="polite">
             <p class="empty">Conecte la API para cargar las métricas.</p>

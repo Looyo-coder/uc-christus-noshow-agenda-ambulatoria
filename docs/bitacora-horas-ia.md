@@ -28,6 +28,7 @@
 | Sesión 19 | 2026-12-16 | 22:02-22:32 | 30 | Fase 4 / QA | `docs/bitacora-horas-ia.md` | Uso de IA para verificar la preparación de los CSV mediante `packageLoader.ts`; supervisión humana de la ruta local y del diagnóstico sin exponer datos del paquete. | `NOSHOW_PACKAGE_DIR` resuelta y heredada por Node; se encontraron los cuatro CSV, pero `loadPackageFromDirectory` devolvió `INVALID_CSV` en `centros.csv` (datos territoriales inválidos). Paquete aún no listo para entrega; `git diff --check`. |
 | Sesión 20 | 2026-12-16 | 22:04-22:34 | 30 | Fase 4 / Arquitectura/Backend | `src/infrastructure/packageLoader.ts`, `docs/bitacora-horas-ia.md` | Uso de IA para ajustar validaciones a los encabezados y nombres legítimos del paquete y aceptar normalización por horario de verano; revisión humana de validación estricta sin exponer valores del CSV. | `git diff --check`; `node --test tests/noshowEngine.test.ts` (7 pruebas aprobadas); Node `stripTypeScriptTypes` con `NOSHOW_PACKAGE_DIR`: `result.ok=true`, conteos agregados `centros=2`, `agenda=153`, `lista_espera=40`, `historial_asistencia=396`; sin mostrar valores ni identificadores. |
 | Sesión 21 | 2026-12-18 | No especificado | 30 | Fase 4 / Arquitectura/Backend | `docs/bitacora-horas-ia.md` | Uso de IA para verificar el arranque HTTP con `NOSHOW_PACKAGE_DIR` y registrar el resultado; alcance y resultados supervisados por una persona. | `git diff --check`; `node --test tests/noshowEngine.test.ts` (7 pruebas aprobadas); Node `stripTypeScriptTypes` en servidor efímero: `/health` con `packageLoaded: true`, `/` HTML 200 y `/citas` con 153 citas, sin imprimir datos sensibles; intento de `git push -u origin HEAD` tras el commit. |
+| Sesión 22 | 2026-12-18 | No especificado | 30 | Fase 4 / UX/UI | `src/ui/index.html` | Uso de IA para aplicar una identidad visual inspirada en UC CHRISTUS, navegación tipo pestañas, filtros en dos pasos y ajustes de contraste y adaptación; revisión humana del alcance y resultado. | `git diff --check`; `node --test tests/noshowEngine.test.ts` (7 pruebas aprobadas); verificación Node de estructura HTML, endpoints, códigos N°231, `stateTag`/`textContent`, paneles y textos requeridos, ausencia de APIs prohibidas, sintaxis del script inline y contraste AA; revisión visual en navegador. |
 
 ## Resumen acumulado
 
@@ -39,8 +40,8 @@
 | Fase 1 | 170 | 2 h 50 min |
 | Fase 2 | 60 | 1 h |
 | Fase 3 | 150 | 2 h 30 min |
-| Fase 4 | 180 | 3 h |
-| **Total** | **770** | **12 h 50 min** |
+| Fase 4 | 210 | 3 h 30 min |
+| **Total** | **800** | **13 h 20 min** |
 
 ### Por rol
 
@@ -49,9 +50,9 @@
 | Arquitectura/Backend | 560 | 9 h 20 min |
 | Ciberseguridad/Privacidad | 0 | 0 h |
 | QA | 60 | 1 h |
-| UX/UI | 30 | 0 h 30 min |
+| UX/UI | 60 | 1 h |
 | Documentacion | 120 | 2 h |
-| **Total** | **770** | **12 h 50 min** |
+| **Total** | **800** | **13 h 20 min** |
 
 ## Criterios de auditoria de uso de IA
 
