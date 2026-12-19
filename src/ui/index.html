@@ -32,11 +32,14 @@
 
     * { box-sizing: border-box; }
 
+    html, body {
+      overflow-x: clip;
+    }
+
     body {
       margin: 0;
       min-width: 320px;
       line-height: 1.5;
-      overflow-x: clip;
     }
 
     button, input, select { font: inherit; }
@@ -210,7 +213,7 @@
 
     .layout {
       display: grid;
-      grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+      grid-template-columns: minmax(0, 1fr);
       gap: 1rem;
       align-items: start;
       min-width: 0;
@@ -231,7 +234,7 @@
     .panel h3 { margin: 1rem 0 .5rem; font-size: 1.02rem; }
     .filters {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: .75rem;
       margin-bottom: .85rem;
       min-width: 0;
@@ -291,15 +294,26 @@
       border-bottom: 1px solid var(--uc-border);
     }
 
-    td:nth-child(1),
-    td:nth-child(2),
-    td:nth-child(6),
-    td:nth-child(8) { white-space: nowrap; }
+    th:nth-child(1), td:nth-child(1),
+    th:nth-child(2), td:nth-child(2),
+    th:nth-child(6), td:nth-child(6),
+    th:nth-child(7), td:nth-child(7),
+    th:nth-child(8), td:nth-child(8) {
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
 
     td:nth-child(8) { min-width: 7rem; }
     td:nth-child(8) button { min-width: 4.5rem; white-space: nowrap; }
 
     th { color: var(--purple-deep); background: #f0ebf4; }
+    th:nth-child(8), td:nth-child(8) {
+      position: sticky;
+      right: 0;
+      background: #fff;
+      z-index: 2;
+    }
+
     .tag {
       display: inline-block;
       border: 1px solid currentColor;
@@ -368,8 +382,8 @@
       font-size: .9rem;
     }
 
-    @media (min-width: 1100px) {
-      .layout { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); }
+    @media (min-width: 1440px) {
+      .layout { grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr); }
     }
 
     @media (min-width: 768px) and (max-width: 1099px) {
