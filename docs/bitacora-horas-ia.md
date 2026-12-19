@@ -31,6 +31,7 @@
 | Sesión 22 | 2026-12-18 | No especificado | 30 | Fase 4 / UX/UI | `src/ui/index.html` | Uso de IA para aplicar una identidad visual inspirada en UC CHRISTUS, navegación tipo pestañas, filtros en dos pasos y ajustes de contraste y adaptación; revisión humana del alcance y resultado. | `git diff --check`; `node --test tests/noshowEngine.test.ts` (7 pruebas aprobadas); verificación Node de estructura HTML, endpoints, códigos N°231, `stateTag`/`textContent`, paneles y textos requeridos, ausencia de APIs prohibidas, sintaxis del script inline y contraste AA; revisión visual en navegador. |
 | Sesión 23 | 2026-12-18 | No especificado | 30 | Fase 4 / QA | `src/domain/noshowEngine.ts`, `tests/noshowEngine.test.ts` | Uso de IA para corregir el avance al siguiente candidato cuando la respuesta es `sin_respuesta` según R5; la solución y el caso de regresión fueron revisados bajo supervisión humana. | `node --test tests/noshowEngine.test.ts` (8 pruebas aprobadas, incluida la conservación append-only del historial); `git diff --check`. |
 | Sesión 24 | 2026-12-18 | No especificado | 30 | Fase 4 / UX/UI | `src/ui/index.html` | Uso de IA para agregar filtro por fecha y evaluación automática de riesgo CA5 por paciente único, conservando la reevaluación manual; revisión humana del alcance y comportamiento. | `git diff --check`; `node --test tests/noshowEngine.test.ts` (8 pruebas aprobadas); verificación Node de estructura HTML, endpoints, códigos N°231, `stateTag`/`textContent`, filtro de fecha, riesgo automático y caché, ausencia de APIs prohibidas y sintaxis del script inline. |
+| Sesión 25 | 2026-12-18 | No especificado | 15 | Fase 4 / Ciberseguridad | `src/api/server.ts` | Uso de IA para añadir cabeceras HTTP de seguridad, límite de 64 KB y errores internos uniformes sin filtrar rutas; revisión humana de implementación y respuestas. | `git diff --check`; `node --test tests/noshowEngine.test.ts` (8 pruebas aprobadas); Node `stripTypeScriptTypes` en servidor efímero: cabeceras en `/health` y `/`, `413` para payload >64 KB y `500` uniforme sin stack ni rutas locales. |
 
 ## Resumen acumulado
 
@@ -42,19 +43,19 @@
 | Fase 1 | 170 | 2 h 50 min |
 | Fase 2 | 60 | 1 h |
 | Fase 3 | 150 | 2 h 30 min |
-| Fase 4 | 270 | 4 h 30 min |
-| **Total** | **860** | **14 h 20 min** |
+| Fase 4 | 285 | 4 h 45 min |
+| **Total** | **875** | **14 h 35 min** |
 
 ### Por rol
 
 | Rol | Minutos efectivos | Horas efectivas |
 |---|---:|---:|
 | Arquitectura/Backend | 560 | 9 h 20 min |
-| Ciberseguridad/Privacidad | 0 | 0 h |
+| Ciberseguridad/Privacidad | 15 | 0 h 15 min |
 | QA | 90 | 1 h 30 min |
 | UX/UI | 90 | 1 h 30 min |
 | Documentacion | 120 | 2 h |
-| **Total** | **860** | **14 h 20 min** |
+| **Total** | **875** | **14 h 35 min** |
 
 ## Criterios de auditoria de uso de IA
 

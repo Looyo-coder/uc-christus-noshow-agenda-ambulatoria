@@ -18,7 +18,7 @@ import {
 import type { EstadoCita, RegistroAsistencia, RespuestaOferta } from "../domain/noshowEngine.js";
 import { loadPackageFromDirectory, type PackageData } from "../infrastructure/packageLoader.js";
 
-const MAX_BODY_BYTES = 8_192;
+const MAX_BODY_BYTES = 64 * 1_024;
 const ESTADOS_CITA: readonly EstadoCita[] = [
   "agendada",
   "confirmada",
@@ -144,6 +144,22 @@ function isWithinDirectory(directory: string, candidate: string): boolean {
   );
 }
 
+function hasErrorCode(error: unknown, code: string): boolean {
+  return (
+    typeof error === "object"
+    && error !== null
+    && "code" in error
+    && error.code === code
+  );
+}
+
+function applySecurityHeaders(response: ServerResponse): void {
+  response.setHeader("X-Content-Type-Options", "nosniff");
+  response.setHeader("X-Frame-Options", "DENY");
+  response.setHeader("Referrer-Policy", "no-referrer");
+  response.setHeader("Cache-Control", "no-store");
+}
+
 async function serveUi(response: ServerResponse): Promise<void> {
   try {
     const projectRoot = await realpath(process.cwd());
@@ -164,14 +180,16 @@ async function serveUi(response: ServerResponse): Promise<void> {
     }
 
     const html = await readFile(actualUiFile);
-    response.writeHead(200, {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    });
+    response.setHeader("Content-Type", "text/html; charset=utf-8");
+    applySecurityHeaders(response);
+    response.writeHead(200);
     response.end(html);
-  } catch {
-    sendJson(response, 404, { error: "UI_NO_ENCONTRADA" });
+  } catch (error: unknown) {
+    if (hasErrorCode(error, "ENOENT") || hasErrorCode(error, "ENOTDIR")) {
+      sendJson(response, 404, { error: "UI_NO_ENCONTRADA" });
+      return;
+    }
+    throw error;
   }
 }
 
@@ -182,12 +200,12 @@ function sendJson(
   extraHeaders: Readonly<Record<string, string>> = {},
 ): void {
   const serialized = JSON.stringify(payload);
-  response.writeHead(statusCode, {
-    "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff",
-    ...extraHeaders,
-  });
+  response.setHeader("Content-Type", "application/json; charset=utf-8");
+  for (const [name, value] of Object.entries(extraHeaders)) {
+    response.setHeader(name, value);
+  }
+  applySecurityHeaders(response);
+  response.writeHead(statusCode);
   response.end(serialized);
 }
 
@@ -491,7 +509,7 @@ export function createNoShowServer(
       routeRequest(request, response, activeRepository, reloj, packageLoaded),
     ).catch(() => {
       if (!response.headersSent) {
-        sendJson(response, 500, { error: "ERROR_INTERNO" });
+        sendJson(response, 500, { error: "Error interno controlado." });
       } else {
         response.destroy();
       }
