@@ -63,6 +63,21 @@ npx tsx src/api/server.ts
 
 El directorio debe contener los cuatro CSV indicados en la sección de arquitectura. El servidor expone `packageLoaded` en `GET /health` y escucha en `http://127.0.0.1:3000` por defecto. Si no se configura el directorio, o falta el paquete o no es válido, el servicio continúa con el repositorio vacío en memoria. Para cargar datos en PostgreSQL mediante el seed, coloca los CSV en la raíz del proyecto y ejecuta `npm run db:seed`.
 
+## Estado del MVP y próximos hitos
+
+| Alcance del MVP actual | Next Milestones |
+|---|---|
+| API HTTP y una interfaz de demostración para agenda, estados, candidatos, ofertas, riesgo y métricas. | Conectar el servidor HTTP a persistencia transaccional PostgreSQL/Prisma, en lugar del repositorio en memoria. |
+| Reglas de dominio y pruebas para transiciones, elegibilidad, prioridad, riesgo e historial *append-only*. | Controlar concurrencia ante ofertas simultáneas para evitar asignaciones duplicadas o respuestas inconsistentes. |
+| Esquema Prisma, índices y seed disponibles como base para PostgreSQL. | Ejecutar pruebas de carga con 5.000+ registros y medir las consultas de candidatos. |
+| Pruebas automatizadas del dominio y de integración HTTP ejecutables con Node.js. | Incorporar un pipeline CI que instale dependencias, ejecute las pruebas y valide TypeScript con `tsc --noEmit`. |
+
+## Riesgos y límites operativos conocidos
+
+- El servidor HTTP opera con un repositorio en memoria; el esquema Prisma y el seed existen, pero el servidor todavía no está conectado al repositorio Prisma. Los datos no persisten al reiniciar el proceso.
+- El proyecto usa imports `.js` compatibles con `NodeNext`. La ejecución directa de archivos TypeScript requiere un runtime con *type-stripping*; para `typecheck`, instala las dependencias con `npm install` y ejecuta `npm run typecheck`.
+- La demo local no incluye autenticación, autorización por roles (RBAC) ni limitación de tasa (rate-limiting). No debe exponerse como servicio multiusuario o de producción sin implementar y validar esos controles.
+
 ## Trazabilidad
 
 - Especificación funcional: `docs/especificacion-problema-1.md` (ruta de referencia; el archivo no está presente en este checkout).
