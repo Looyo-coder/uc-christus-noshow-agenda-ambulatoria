@@ -78,6 +78,18 @@ El directorio debe contener los cuatro CSV indicados en la sección de arquitect
 - El proyecto usa imports `.js` compatibles con `NodeNext`. La ejecución directa de archivos TypeScript requiere un runtime con *type-stripping*; para `typecheck`, instala las dependencias con `npm install` y ejecuta `npm run typecheck`.
 - La demo local no incluye autenticación, autorización por roles (RBAC) ni limitación de tasa (rate-limiting). No debe exponerse como servicio multiusuario o de producción sin implementar y validar esos controles.
 
+## Demostración AWS
+
+Antes de la actualización `v5` (2026-12-19), el stack estaba `UPDATE_COMPLETE` con `ImageTag=v4`, `DeployService=false` y `DeployEc2Fallback=true`. La demo anterior era [http://ec2-44-222-162-90.compute-1.amazonaws.com:3000](http://ec2-44-222-162-90.compute-1.amazonaws.com:3000), IP `44.222.162.90`. App Runner no se usa porque la cuenta recibió HTTP 400 por la suscripción del servicio; el fallback EC2 limita el acceso a un CIDR `/32`. El detalle está en [la guía de despliegue](docs/despliegue-aws.md).
+
+En esta entrega, `.\scripts\verify.ps1` pasó 9/9; el typecheck local se omitió porque falta `node_modules/.bin/tsc.cmd` (la build Docker sí compila con `tsc`). No se ejecutaron `cfn-lint`, `cfn-guard` ni `cfn-validate`; la prevalidación AWS por change set pasó sin eventos `VALIDATION_ERROR`.
+
+Elimina el stack antes del **2027-01-21** para detener los cargos:
+
+```powershell
+aws cloudformation delete-stack --stack-name noshow-demo-aws --region us-east-1
+```
+
 ## Uso de IA
 
 El proyecto estandarizó el flujo agéntico con `.github/copilot-instructions.md` y los prompts reutilizables `atomic-step` y `audit-multirole`.
@@ -85,6 +97,6 @@ El harness local `scripts/verify.ps1` centraliza las verificaciones, y la bitác
 
 ## Trazabilidad
 
-- Especificación funcional: `docs/especificacion-problema-1.md` (ruta de referencia; el archivo no está presente en este checkout).
+- Especificación funcional: no incluida en este checkout; no hay un archivo `SPEC.md`.
 - [ADR-001 de arquitectura y datos](docs/adr-001-arquitectura-datos.md).
 - [Bitácora de horas de IA](docs/bitacora-horas-ia.md).

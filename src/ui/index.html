@@ -186,11 +186,16 @@
     .notice[data-kind="success"] { color: var(--good-ink); }
 
     .section-tabs {
+      position: sticky;
+      top: 0;
+      z-index: 20;
       display: flex;
       flex-wrap: wrap;
       gap: .35rem;
       margin: 0 0 1rem;
+      padding: .3rem .1rem 0;
       border-bottom: 2px solid var(--uc-border);
+      background: var(--uc-surface);
       min-width: 0;
     }
 
@@ -210,6 +215,11 @@
     }
 
     .section-tabs a:hover { color: #fff; background: var(--uc-purple); }
+    .section-tabs a[aria-selected="true"] {
+      color: #fff;
+      background: var(--uc-purple);
+      border-color: var(--uc-purple);
+    }
 
     .layout {
       display: grid;
@@ -384,10 +394,6 @@
       font-size: .9rem;
     }
 
-    @media (min-width: 1440px) {
-      .layout { grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr); }
-    }
-
     @media (max-width: 767px) {
       .toolbar-grid { gap: .65rem; }
       .toolbar-grid > .form-field,
@@ -414,7 +420,7 @@
         <h1>Gestión de no-show</h1>
         <p class="header-subtitle">Vista operativa de agenda, lista de espera y seguimiento</p>
       </div>
-      <p class="demo-badge">Demo académica — Problema 1</p>
+      <p class="demo-badge">Entorno de demostración</p>
     </div>
   </header>
 
@@ -440,15 +446,15 @@
       <p id="aviso" class="notice" role="status" aria-live="polite"></p>
     </section>
 
-    <nav class="section-tabs" aria-label="Secciones de la demostración">
-      <a href="#agenda">Agenda</a>
-      <a href="#gestion-cita">Cita seleccionada</a>
-      <a href="#lista-espera">Lista de espera</a>
-      <a href="#panel-jefa">Panel de la jefa</a>
+    <nav class="section-tabs" role="tablist" aria-label="Secciones operativas">
+      <a id="tab-agenda" href="#agenda" role="tab" aria-controls="agenda" aria-selected="true" tabindex="0">Agenda</a>
+      <a id="tab-cita-seleccionada" href="#cita-seleccionada" role="tab" aria-controls="gestion-cita" aria-selected="false" tabindex="-1">Cita seleccionada</a>
+      <a id="tab-lista-espera" href="#lista-espera" role="tab" aria-controls="lista-espera" aria-selected="false" tabindex="-1">Lista de espera</a>
+      <a id="tab-jefatura" href="#jefatura" role="tab" aria-controls="panel-jefa" aria-selected="false" tabindex="-1">Jefatura y métricas</a>
     </nav>
 
     <div class="layout">
-      <section class="panel" id="agenda" aria-labelledby="agenda-titulo">
+      <section class="panel" id="agenda" role="tabpanel" tabindex="0" aria-labelledby="tab-agenda">
         <h2 id="agenda-titulo">Agenda</h2>
         <div class="filters" aria-label="Filtros de agenda en tres pasos">
           <div class="filter-step">
@@ -484,7 +490,7 @@
                 <th scope="col">Centro / box</th>
                 <th scope="col">Especialidad</th>
                 <th scope="col">Estado</th>
-                <th scope="col">Riesgo de inasistencia</th>
+                <th scope="col" aria-label="Riesgo de inasistencia">Riesgo no-show</th>
                 <th scope="col">Acción</th>
               </tr>
             </thead>
@@ -495,65 +501,63 @@
         </div>
       </section>
 
-      <div>
-        <section class="panel" id="gestion-cita" aria-labelledby="cita-titulo">
-          <h2 id="cita-titulo">Cita seleccionada</h2>
-          <p id="cita-seleccionada" class="empty">Seleccione una cita en la agenda.</p>
+      <section class="panel" id="gestion-cita" role="tabpanel" tabindex="0" aria-labelledby="tab-cita-seleccionada" hidden>
+        <h2 id="cita-titulo">Cita seleccionada</h2>
+        <p id="cita-seleccionada" class="empty">Seleccione una cita en la agenda.</p>
+        <div class="action-row">
+          <div class="form-field">
+            <label for="nuevo-estado">Nuevo estado</label>
+            <select id="nuevo-estado">
+              <option value="confirmada">Confirmada</option>
+              <option value="llego">Llegó</option>
+              <option value="atendida">Atendida</option>
+              <option value="cancelada">Cancelada</option>
+              <option value="no_asistio">No asistió</option>
+            </select>
+          </div>
+          <span id="resultado-transicion" class="muted" aria-live="polite">Sin cambios solicitados.</span>
+          <button id="cambiar-estado" type="button" disabled>Aplicar estado</button>
+        </div>
+      </section>
+
+      <section class="panel" id="lista-espera" role="tabpanel" tabindex="0" aria-labelledby="tab-lista-espera" hidden>
+        <h2 id="espera-titulo">Lista de espera y ofertas</h2>
+        <div id="resumen-cupo" class="selection-detail">Seleccione una cita para revisar el cupo.</div>
+        <h3>Candidatos elegibles</h3>
+        <ol id="candidatos" class="list"><li class="empty">Sin datos.</li></ol>
+        <h3>No elegibles y motivo</h3>
+        <ul id="excluidos" class="list"><li class="empty">Sin datos.</li></ul>
+        <form id="form-oferta">
           <div class="action-row">
             <div class="form-field">
-              <label for="nuevo-estado">Nuevo estado</label>
-              <select id="nuevo-estado">
-                <option value="confirmada">Confirmada</option>
-                <option value="llego">Llegó</option>
-                <option value="atendida">Atendida</option>
-                <option value="cancelada">Cancelada</option>
-                <option value="no_asistio">No asistió</option>
+              <label for="paciente-oferta">Paciente elegible</label>
+              <select id="paciente-oferta" required disabled>
+                <option value="">Seleccione un candidato</option>
               </select>
             </div>
-            <span id="resultado-transicion" class="muted" aria-live="polite">Sin cambios solicitados.</span>
-            <button id="cambiar-estado" type="button" disabled>Aplicar estado</button>
-          </div>
-        </section>
-
-        <section class="panel" id="lista-espera" aria-labelledby="espera-titulo">
-          <h2 id="espera-titulo">Lista de espera y ofertas</h2>
-          <div id="resumen-cupo" class="selection-detail">Seleccione una cita para evaluar el cupo.</div>
-          <h3>Candidatos elegibles</h3>
-          <ol id="candidatos" class="list"><li class="empty">Sin datos.</li></ol>
-          <h3>No elegibles y motivo</h3>
-          <ul id="excluidos" class="list"><li class="empty">Sin datos.</li></ul>
-          <form id="form-oferta">
-            <div class="action-row">
-              <div class="form-field">
-                <label for="paciente-oferta">Paciente elegible</label>
-                <select id="paciente-oferta" required disabled>
-                  <option value="">Seleccione un candidato</option>
-                </select>
-              </div>
-              <div class="form-field">
-                <label for="respuesta-oferta">Respuesta registrada</label>
-                <select id="respuesta-oferta">
-                  <option value="pendiente">Pendiente</option>
-                  <option value="acepta">Acepta</option>
-                  <option value="rechaza">Rechaza</option>
-                  <option value="sin_respuesta">Sin respuesta</option>
-                </select>
-              </div>
-              <button id="registrar-oferta" type="submit" disabled>Agregar oferta</button>
+            <div class="form-field">
+              <label for="respuesta-oferta">Respuesta registrada</label>
+              <select id="respuesta-oferta">
+                <option value="pendiente">Pendiente</option>
+                <option value="acepta">Acepta</option>
+                <option value="rechaza">Rechaza</option>
+                <option value="sin_respuesta">Sin respuesta</option>
+              </select>
             </div>
-          </form>
-          <p class="help">Cada registro se agrega al historial append-only; no se reemplazan ni borran ofertas anteriores.</p>
-        </section>
-
-        <section class="panel" id="panel-jefa" aria-labelledby="jefa-titulo">
-          <h2 id="jefa-titulo">Panel de la jefa | “Suma si...”</h2>
-          <div id="metricas" class="metrics" aria-live="polite">
-            <p class="empty">Conecte la API para cargar las métricas.</p>
+            <button id="registrar-oferta" type="submit" disabled>Agregar oferta</button>
           </div>
-          <h3>Historial de ofertas del cupo seleccionado</h3>
-          <ol id="historial-ofertas" class="list"><li class="empty">Seleccione una cita.</li></ol>
-        </section>
-      </div>
+        </form>
+        <p class="help">Cada registro se agrega al historial append-only; no se reemplazan ni borran ofertas anteriores.</p>
+      </section>
+
+      <section class="panel" id="panel-jefa" role="tabpanel" tabindex="0" aria-labelledby="tab-jefatura" hidden>
+        <h2 id="jefa-titulo">Jefatura y métricas</h2>
+        <div id="metricas" class="metrics" aria-live="polite">
+          <p class="empty">Conecte la API para cargar las métricas.</p>
+        </div>
+        <h3>Historial de ofertas del cupo seleccionado</h3>
+        <ol id="historial-ofertas" class="list"><li class="empty">Seleccione una cita.</li></ol>
+      </section>
     </div>
   </main>
 
@@ -612,6 +616,11 @@
     const offerButton = document.getElementById("registrar-oferta");
     const metricsPanel = document.getElementById("metricas");
     const offerHistory = document.getElementById("historial-ofertas");
+    const sectionTabs = Array.from(document.querySelectorAll(".section-tabs [role='tab']"));
+    const sectionTabHashAliases = new Map([
+      ["#gestion-cita", "#cita-seleccionada"],
+      ["#panel-jefa", "#jefatura"]
+    ]);
 
     let citas = [];
     let citaSeleccionada = null;
@@ -648,6 +657,33 @@
     function setNotice(message, kind) {
       notice.textContent = message;
       notice.dataset.kind = kind || "";
+    }
+
+    function activateSectionTab(activeTab, updateHash = false, focusTab = false) {
+      for (const tab of sectionTabs) {
+        const selected = tab === activeTab;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        const panelId = tab.getAttribute("aria-controls");
+        const panel = panelId === null ? null : document.getElementById(panelId);
+        if (panel === null) throw new Error("No se encontró el panel asociado a la pestaña.");
+        panel.hidden = !selected;
+      }
+
+      if (updateHash && window.location.hash !== activeTab.hash) {
+        window.history.pushState(null, "", activeTab.hash);
+      }
+      if (focusTab) activeTab.focus();
+    }
+
+    function activateSectionTabFromHash() {
+      const requestedHash = sectionTabHashAliases.get(window.location.hash) || window.location.hash;
+      const selectedTab = sectionTabs.find((tab) => tab.hash === requestedHash) || sectionTabs[0];
+      if (selectedTab === undefined) throw new Error("No se encontraron pestañas operativas.");
+      activateSectionTab(selectedTab);
+      if (window.location.hash !== selectedTab.hash) {
+        window.history.replaceState(null, "", selectedTab.hash);
+      }
     }
 
     function apiUrl(path) {
@@ -872,7 +908,7 @@
           } else if (risk === false) {
             item.append(element("span", "Riesgo de inasistencia: NO", "tag good"));
           }
-          const riskButton = element("button", "Evaluar riesgo", "secondary");
+          const riskButton = element("button", "Consultar riesgo", "secondary");
           riskButton.type = "button";
           riskButton.addEventListener("click", () => void consultarRiesgo(candidate.pacienteId));
           item.append(document.createTextNode(" "), riskButton);
@@ -944,6 +980,9 @@
       renderSelectedAppointment();
       transitionResult.textContent = "Sin cambios solicitados.";
       if (citaSeleccionada === null) return;
+      const appointmentTab = sectionTabs.find((tab) => tab.hash === "#cita-seleccionada");
+      if (appointmentTab === undefined) throw new Error("No se encontró la pestaña de cita seleccionada.");
+      activateSectionTab(appointmentTab, true, true);
       await cargarCandidatos(citaId);
     }
 
@@ -1100,6 +1139,27 @@
         setNotice(error.message, "error");
       }
     }
+
+    for (const [index, tab] of sectionTabs.entries()) {
+      tab.addEventListener("click", (event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        activateSectionTab(tab, true);
+      });
+      tab.addEventListener("keydown", (event) => {
+        let nextIndex = index;
+        if (event.key === "ArrowRight") nextIndex = (index + 1) % sectionTabs.length;
+        else if (event.key === "ArrowLeft") nextIndex = (index - 1 + sectionTabs.length) % sectionTabs.length;
+        else if (event.key === "Home") nextIndex = 0;
+        else if (event.key === "End") nextIndex = sectionTabs.length - 1;
+        else return;
+        event.preventDefault();
+        activateSectionTab(sectionTabs[nextIndex], true, true);
+      });
+    }
+    window.addEventListener("hashchange", activateSectionTabFromHash);
+    window.addEventListener("popstate", activateSectionTabFromHash);
+    activateSectionTabFromHash();
 
     connectButton.addEventListener("click", () => void refreshAll());
     dateFilter.addEventListener("change", renderAgenda);

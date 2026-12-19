@@ -2,6 +2,10 @@
 
 Esta guía crea una demostración desechable en **us-east-1** con App Runner o EC2 Docker, ECR privado, PostgreSQL privado y datos sintéticos. Ante el error HTTP 400 de suscripción de App Runner en la cuenta `104531737848`, se elige EC2 Docker como fallback. No requiere datos reales; el stack se elimina al terminar.
 
+## Estado de despliegue
+
+Antes de publicar `v5` (2026-12-19), el stack estaba en `UPDATE_COMPLETE` con `ImageTag=v4`, `DeployService=false` y `DeployEc2Fallback=true`. La demo anterior respondía en `http://ec2-44-222-162-90.compute-1.amazonaws.com:3000` (IP `44.222.162.90`); esta dirección se reemplazará al recrear EC2 para `v5`.
+
 > **Solo para demostración:** la agenda y la lista de espera usan datos sintéticos. La API sigue usando un repositorio en memoria; aunque se provisiona RDS y se inyecta `DATABASE_URL`, el servidor actual todavía no conecta Prisma ni persiste cambios en PostgreSQL. La URL HTTP de EC2 queda restringida por defecto a `127.0.0.1/32`; al desplegar, reemplázala por tu IPv4 pública `/32`. La aplicación no tiene autenticación/RBAC. No almacenar información personal, clínica ni credenciales reales.
 
 ## Qué se creó y por qué
@@ -155,20 +159,20 @@ App Runner carga automáticamente el paquete sintético de la imagen y `/health`
 
 En la cuenta `104531737848`, la activación de App Runner devolvió HTTP 400 por la suscripción del servicio. Se elige EC2 Docker para evitar depender de esa suscripción. Si ya intentaste `DeployService=true`, deja el stack en `DeployService=false`; no habilites ambos runtimes. En el despliegue base, ECR, VPC, RDS cifrado y Secrets Manager permanecen, pero no se crean recursos de App Runner y RDS no tiene ingress.
 
-La instancia descarga desde ECR el tag inmutable indicado por `ImageTag`. Publica la imagen antes de activarla:
+La instancia descarga desde ECR el tag inmutable indicado por `ImageTag`. Para esta actualización, publica `v5` antes de activarla:
 
 ```text
-104531737848.dkr.ecr.us-east-1.amazonaws.com/noshow-demo-aws-app:v4
+104531737848.dkr.ecr.us-east-1.amazonaws.com/noshow-demo-aws-app:v5
 ```
 
-La política del repositorio hace inmutables los tags; cada tag, incluido `v4`, solo se puede publicar una vez. Tras autenticar Docker en ECR como en el paso anterior:
+La política del repositorio hace inmutables los tags; cada tag, incluido `v5`, solo se puede publicar una vez. Tras autenticar Docker en ECR como en el paso anterior:
 
 ```powershell
-$Image = "104531737848.dkr.ecr.us-east-1.amazonaws.com/noshow-demo-aws-app:v4"
+$Image = "104531737848.dkr.ecr.us-east-1.amazonaws.com/noshow-demo-aws-app:v5"
 docker build --platform linux/amd64 -t $Image .
-if ($LASTEXITCODE -ne 0) { throw "Falló la construcción de la imagen v4." }
+if ($LASTEXITCODE -ne 0) { throw "Falló la construcción de la imagen v5." }
 docker push $Image
-if ($LASTEXITCODE -ne 0) { throw "Falló la publicación de la imagen v4." }
+if ($LASTEXITCODE -ne 0) { throw "Falló la publicación de la imagen v5." }
 ```
 
 La regla HTTP se restringe a una IPv4 pública `/32`. El parámetro tiene como valor seguro por defecto `127.0.0.1/32`, así que establece tu IP antes de activar la instancia. El security group no abre SSH y RDS solo admite TCP/5432 desde el security group de EC2:
@@ -181,14 +185,14 @@ aws cloudformation deploy `
     --stack-name noshow-demo-aws `
     --region us-east-1 `
     --capabilities CAPABILITY_IAM `
-    --parameter-overrides DeployService=false DeployEc2Fallback=false ImageTag=v4 AllowedClientCidr=$AllowedClientCidr
+    --parameter-overrides DeployService=false DeployEc2Fallback=false ImageTag=v5 AllowedClientCidr=$AllowedClientCidr
 if ($LASTEXITCODE -ne 0) { throw "Falló la desactivación del fallback EC2." }
 aws cloudformation deploy `
     --template-file infra/template.yaml `
     --stack-name noshow-demo-aws `
     --region us-east-1 `
     --capabilities CAPABILITY_IAM `
-    --parameter-overrides DeployService=false DeployEc2Fallback=true ImageTag=v4 AllowedClientCidr=$AllowedClientCidr
+    --parameter-overrides DeployService=false DeployEc2Fallback=true ImageTag=v5 AllowedClientCidr=$AllowedClientCidr
 if ($LASTEXITCODE -ne 0) { throw "Falló la activación del fallback EC2." }
 
 aws cloudformation describe-stacks `
@@ -215,7 +219,7 @@ ECS Fargate permanece como alternativa futura, no se aprovisiona con esta planti
 
 ## (d) Bajar el stack
 
-Este comando solicita la eliminación de toda la infraestructura administrada por el stack: instancia EC2 y EBS, subnet pública, IGW/rutas, security groups, ECR (con su contenido), RDS sin snapshot, secretos y, si existiera, App Runner:
+La demo genera cargos mientras el stack exista. Elimina toda la infraestructura a más tardar el **2027-01-20**:
 
 ```powershell
 aws cloudformation delete-stack --stack-name noshow-demo-aws --region us-east-1
@@ -229,4 +233,5 @@ La orden es asíncrona; se puede consultar el resultado con `aws cloudformation 
 - El servicio HTTP aún no usa Prisma/RDS: se pierde el estado al reiniciar o escalar, por lo que tampoco existe persistencia transaccional ni control de concurrencia en la nube.
 - No se ejecutaron pruebas de carga con 5.000 registros. App Runner se limita a una instancia y EC2 usa `t3.micro`; ninguno es una configuración de alta disponibilidad.
 - `scripts/seed-synthetic.ts` genera datos ficticios. El manifiesto `casos-borde.json` documenta fixtures; R5/CA2 se valida con las pruebas existentes, pues el formato CSV del paquete no contiene eventos de ofertas.
-- Ejecutar `.\scripts\verify.ps1` valida la aplicación, no el esquema de CloudFormation. Antes de desplegar, ejecutar un validador CloudFormation local (por ejemplo, cfn-lint) y revisar permisos/cuotas de la cuenta en un change set. El stack no se ha desplegado desde esta guía.
+- Para esta entrega, `.\scripts\verify.ps1` pasó 9/9; omitió el typecheck local porque `node_modules/.bin/tsc.cmd` no está instalado. La build Docker compila TypeScript con `tsc`.
+- `cfn-lint`, `cfn-guard` y `cfn-validate` no se ejecutaron; la prevalidación de CloudFormation en AWS mediante change sets sí pasó sin eventos `VALIDATION_ERROR`.
