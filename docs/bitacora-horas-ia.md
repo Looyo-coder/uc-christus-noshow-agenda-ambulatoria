@@ -34,6 +34,7 @@
 | Sesión 25 | 2026-12-18 | No especificado | 15 | Fase 4 / Ciberseguridad | `src/api/server.ts` | Uso de IA para añadir cabeceras HTTP de seguridad, límite de 64 KB y errores internos uniformes sin filtrar rutas; revisión humana de implementación y respuestas. | `git diff --check`; `node --test tests/noshowEngine.test.ts` (8 pruebas aprobadas); Node `stripTypeScriptTypes` en servidor efímero: cabeceras en `/health` y `/`, `413` para payload >64 KB y `500` uniforme sin stack ni rutas locales. |
 | Sesión 26 | 2026-12-18 | No especificado | 15 | Fase 4 / QA | `tests/apiIntegration.test.ts` | Uso de IA para crear pruebas HTTP de integración con `node:test` y `stripTypeScriptTypes`, incluyendo cabeceras, endpoints, regresión R5 y errores controlados; supervisión humana de fixtures y resultados. | `node --test tests/noshowEngine.test.ts tests/apiIntegration.test.ts` (9 pruebas aprobadas); `git diff --check`. |
 | Sesión 27 | 2026-12-18 | 22:27-22:37 | 10 | Fase 4 / Documentacion | `README.md` | Uso de IA para documentar alcance actual del MVP, próximos hitos y límites operativos; revisión humana de precisión y ausencia de credenciales o secretos. | `git diff --check`; `node --test tests/noshowEngine.test.ts tests/apiIntegration.test.ts` (9 pruebas aprobadas); verificación Node de ausencia de `any` y patrones de secretos en `README.md`. |
+| Sesión 28 | 2026-12-18 | No especificado | 5 | Fase 4 / Cierre | `docs/bitacora-horas-ia.md` | Uso de IA para verificar integralmente la suite, la carga del paquete CSV y el estado de `origin/main`; resultados y actualización de la bitácora supervisados por una persona. | `git pull --ff-only` sin cambios; `git diff --check`; `node --test tests/noshowEngine.test.ts tests/apiIntegration.test.ts` (9 pruebas aprobadas); Node `stripTypeScriptTypes` confirmó `result.ok === true` y conteos agregados `centros=2`, `agenda=153`, `lista_espera=40`, `historial_asistencia=396`, sin imprimir datos sensibles; `git ls-files data/` vacío. |
 
 ## Resumen acumulado
 
@@ -45,8 +46,8 @@
 | Fase 1 | 170 | 2 h 50 min |
 | Fase 2 | 60 | 1 h |
 | Fase 3 | 150 | 2 h 30 min |
-| Fase 4 | 310 | 5 h 10 min |
-| **Total** | **900** | **15 h** |
+| Fase 4 | 315 | 5 h 15 min |
+| **Total** | **905** | **15 h 5 min** |
 
 ### Por rol
 
@@ -54,10 +55,10 @@
 |---|---:|---:|
 | Arquitectura/Backend | 560 | 9 h 20 min |
 | Ciberseguridad/Privacidad | 15 | 0 h 15 min |
-| QA | 105 | 1 h 45 min |
+| QA | 110 | 1 h 50 min |
 | UX/UI | 90 | 1 h 30 min |
 | Documentacion | 130 | 2 h 10 min |
-| **Total** | **900** | **15 h** |
+| **Total** | **905** | **15 h 5 min** |
 
 ## Criterios de auditoria de uso de IA
 
