@@ -1,0 +1,292 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Demo No-show con App Runner, ECR privado y PostgreSQL privado; solo incorpora
+  datos sintéticos y borra deliberadamente el estado al eliminar el stack.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: ECR -> App Runner; VPC connector -> RDS privado; la imagen genera el paquete sintético en build
+    must:
+      - No incluir datos/CSV locales en el contexto Docker; desplegar solo datos sintéticos.
+      - RDS no público; permitir PostgreSQL solo desde el security group del VPC connector.
+      - El DB usa DeletionPolicy Delete intencionalmente; no almacenar datos reales.
+      - Crear App Runner solo después de subir una imagen versionada a ECR.
+    ref:
+      - at: docs/despliegue-aws.md
+        has: Arquitectura, costos, secretos, despliegue en dos fases y eliminación
+        scope: este stack
+
+Parameters:
+  DeployService:
+    Type: String
+    AllowedValues: ["false", "true"]
+    Default: "false"
+    Description: Crear App Runner solo cuando la imagen ya exista en ECR.
+  ImageTag:
+    Type: String
+    Default: bootstrap
+    AllowedPattern: "^[A-Za-z0-9._-]{1,128}$"
+    Description: Tag inmutable de la imagen a desplegar en App Runner.
+
+Conditions:
+  CreateAppRunner: !Equals [!Ref DeployService, "true"]
+
+Resources:
+  ApplicationRepository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Delete
+    Properties:
+      RepositoryName: !Sub "${AWS::StackName}-app"
+      EmptyOnDelete: true
+      ImageTagMutability: IMMUTABLE
+      EncryptionConfiguration:
+        EncryptionType: AES256
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: >-
+          {"rules":[{"rulePriority":1,"description":"Retener hasta cinco imagenes","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}
+
+  DemoVpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.42.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-vpc"
+
+  PrivateSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref DemoVpc
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      CidrBlock: 10.42.1.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-private-a"
+
+  PrivateSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref DemoVpc
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      CidrBlock: 10.42.2.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-private-b"
+
+  DatabaseSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subnets privadas del PostgreSQL de demostracion.
+      SubnetIds:
+        - !Ref PrivateSubnetA
+        - !Ref PrivateSubnetB
+
+  AppRunnerConnectorSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Egreso privado del servicio App Runner hacia PostgreSQL.
+      VpcId: !Ref DemoVpc
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          CidrIp: 10.42.0.0/16
+
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: PostgreSQL accesible solo desde el conector App Runner.
+      VpcId: !Ref DemoVpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref AppRunnerConnectorSecurityGroup
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          CidrIp: 10.42.0.0/16
+
+  AppRunnerVpcConnector:
+    Type: AWS::AppRunner::VpcConnector
+    Properties:
+      VpcConnectorName: !Sub "${AWS::StackName}-connector"
+      Subnets:
+        - !Ref PrivateSubnetA
+        - !Ref PrivateSubnetB
+      SecurityGroups:
+        - !Ref AppRunnerConnectorSecurityGroup
+
+  DatabaseCredentials:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Delete
+    Properties:
+      Name: !Sub "${AWS::StackName}/database-credentials"
+      Description: Credenciales generadas para el PostgreSQL de demostracion.
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"noshowadmin"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludePunctuation: true
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      Engine: postgres
+      DBName: noshow
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      MasterUsername: noshowadmin
+      MasterUserPassword: !Sub "{{resolve:secretsmanager:${DatabaseCredentials}:SecretString:password}}"
+      DBSubnetGroupName: !Ref DatabaseSubnetGroup
+      VPCSecurityGroups:
+        - !GetAtt DatabaseSecurityGroup.GroupId
+      PubliclyAccessible: false
+      StorageEncrypted: true
+      BackupRetentionPeriod: 0
+      DeleteAutomatedBackups: true
+      DeletionProtection: false
+      MultiAZ: false
+      AutoMinorVersionUpgrade: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-postgres"
+
+  ApplicationDatabaseUrl:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Delete
+    Properties:
+      Name: !Sub "${AWS::StackName}/database-url"
+      Description: URL de conexion PostgreSQL con TLS requerido para la aplicacion.
+      SecretString: !Sub
+        - "postgresql://noshowadmin:{{resolve:secretsmanager:${CredentialSecretArn}:SecretString:password}}@${DatabaseAddress}:5432/noshow?sslmode=require"
+        - CredentialSecretArn: !Ref DatabaseCredentials
+          DatabaseAddress: !GetAtt Database.Endpoint.Address
+
+  ApplicationEncryptionKey:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Delete
+    Properties:
+      Name: !Sub "${AWS::StackName}/aes-256-gcm-key"
+      Description: Clave aleatoria de 32 bytes para una futura integracion AES-256-GCM.
+      GenerateSecretString:
+        PasswordLength: 32
+        ExcludePunctuation: true
+
+  AppRunnerEcrAccessRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: build.apprunner.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: !Sub "${AWS::StackName}-ecr-pull"
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:GetDownloadUrlForLayer
+                Resource: !GetAtt ApplicationRepository.Arn
+
+  AppRunnerRuntimeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: tasks.apprunner.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: !Sub "${AWS::StackName}-read-runtime-secrets"
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Ref ApplicationDatabaseUrl
+                  - !Ref ApplicationEncryptionKey
+
+  AppRunnerScaling:
+    Type: AWS::AppRunner::AutoScalingConfiguration
+    Properties:
+      AutoScalingConfigurationName: !Sub "${AWS::StackName}-demo-scale"
+      MaxConcurrency: 100
+      MaxSize: 1
+      MinSize: 1
+
+  AppRunnerService:
+    Type: AWS::AppRunner::Service
+    Condition: CreateAppRunner
+    Properties:
+      AutoScalingConfigurationArn: !GetAtt AppRunnerScaling.AutoScalingConfigurationArn
+      HealthCheckConfiguration:
+        Protocol: HTTP
+        Path: /health
+        Interval: 10
+        Timeout: 5
+        HealthyThreshold: 1
+        UnhealthyThreshold: 5
+      InstanceConfiguration:
+        Cpu: "0.25 vCPU"
+        Memory: "0.5 GB"
+        InstanceRoleArn: !GetAtt AppRunnerRuntimeRole.Arn
+      NetworkConfiguration:
+        EgressConfiguration:
+          EgressType: VPC
+          VpcConnectorArn: !GetAtt AppRunnerVpcConnector.VpcConnectorArn
+      SourceConfiguration:
+        AutoDeploymentsEnabled: false
+        AuthenticationConfiguration:
+          AccessRoleArn: !GetAtt AppRunnerEcrAccessRole.Arn
+        ImageRepository:
+          ImageIdentifier: !Sub "${ApplicationRepository.RepositoryUri}:${ImageTag}"
+          ImageRepositoryType: ECR
+          ImageConfiguration:
+            Port: "3000"
+            RuntimeEnvironmentVariables:
+              - Name: PORT
+                Value: "3000"
+              - Name: NODE_ENV
+                Value: production
+              - Name: NOSHOW_PACKAGE_DIR
+                Value: /app/data
+            RuntimeEnvironmentSecrets:
+              - Name: DATABASE_URL
+                Value: !Ref ApplicationDatabaseUrl
+              - Name: AES_256_GCM_KEY
+                Value: !Ref ApplicationEncryptionKey
+
+Outputs:
+  EcrRepositoryUri:
+    Description: URI del repositorio ECR privado para etiquetar y subir la imagen.
+    Value: !GetAtt ApplicationRepository.RepositoryUri
+  DatabaseEndpoint:
+    Description: Endpoint privado de PostgreSQL; no contiene credenciales.
+    Value: !GetAtt Database.Endpoint.Address
+  AppRunnerUrl:
+    Condition: CreateAppRunner
+    Description: URL HTTPS publica del servicio App Runner.
+    Value: !GetAtt AppRunnerService.ServiceUrl
