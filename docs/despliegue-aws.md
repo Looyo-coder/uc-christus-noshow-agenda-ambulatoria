@@ -13,7 +13,7 @@ Esta guía crea una demostración desechable en **us-east-1** con App Runner o E
 | `scripts/seed-synthetic.ts` | Escribe de forma determinista los cuatro CSV aceptados por `packageLoader.ts` y un manifiesto de casos borde. Solo usa IDs ficticios; no genera RUT, nombres de pacientes ni teléfonos. El marcador protege contra sobrescribir un directorio con archivos ajenos. |
 | ECR privado | Almacena la imagen; tags inmutables y escaneo al publicar. La política retiene hasta cinco imágenes y `EmptyOnDelete` permite eliminar el repositorio junto con el stack. |
 | App Runner | Encaja con este backend Node.js empaquetado como contenedor y obtiene la imagen desde ECR. Se eligió frente a Amplify porque esto no es solo un frontend estático: API y UI se sirven desde el mismo proceso. App Runner proporciona HTTPS y health check administrados. |
-| EC2 Docker fallback | Solo se crea con `DeployEc2Fallback=true`: instancia `t3.micro`, AMI Amazon Linux 2023, Docker, perfil IAM acotado y salida HTTP en el puerto 3000 limitada a `AllowedClientCidr` (`/32`). No hay SSH ingress. |
+| EC2 Docker fallback | Solo se crea con `DeployEc2Fallback=true`: instancia `t3.micro`, AMI Amazon Linux 2023, Docker, perfil IAM acotado y salida HTTP en el puerto 3000 limitada a `AllowedClientCidr` (`/32`). Descarga el tag de imagen `ImageTag`; no hay SSH ingress. |
 | VPC, subredes y security groups | RDS permanece privado. La base permite TCP/5432 solo desde el security group del runtime activado. La subnet pública, IGW y ruta se crean únicamente para EC2 fallback; no se crea NAT Gateway. |
 | RDS PostgreSQL `db.t4g.micro` | Base pequeña de demostración en subredes privadas, cifrada en reposo, sin Multi-AZ ni backups automáticos. No está conectada al repositorio de la API actual. |
 | Secrets Manager | Genera la contraseña de RDS, conserva una URL `DATABASE_URL` con `sslmode=require` y genera 32 bytes para una futura clave AES-256-GCM. Secrets Manager usa la clave KMS administrada por AWS si no se configura otra. La aplicación actual todavía no consume la URL ni la clave. |
@@ -155,20 +155,20 @@ App Runner carga automáticamente el paquete sintético de la imagen y `/health`
 
 En la cuenta `104531737848`, la activación de App Runner devolvió HTTP 400 por la suscripción del servicio. Se elige EC2 Docker para evitar depender de esa suscripción. Si ya intentaste `DeployService=true`, deja el stack en `DeployService=false`; no habilites ambos runtimes. En el despliegue base, ECR, VPC, RDS cifrado y Secrets Manager permanecen, pero no se crean recursos de App Runner y RDS no tiene ingress.
 
-La instancia descarga esta imagen fija desde ECR:
+La instancia descarga desde ECR el tag inmutable indicado por `ImageTag`. Publica la imagen antes de activarla:
 
 ```text
-104531737848.dkr.ecr.us-east-1.amazonaws.com/noshow-demo-aws-app:v1
+104531737848.dkr.ecr.us-east-1.amazonaws.com/noshow-demo-aws-app:v4
 ```
 
-Publica primero el tag `v1` en el repositorio del stack (la política de tags es inmutable; `v1` solo se puede publicar una vez). Tras autenticar Docker en ECR como en el paso anterior:
+La política del repositorio hace inmutables los tags; cada tag, incluido `v4`, solo se puede publicar una vez. Tras autenticar Docker en ECR como en el paso anterior:
 
 ```powershell
-$Image = "104531737848.dkr.ecr.us-east-1.amazonaws.com/noshow-demo-aws-app:v1"
+$Image = "104531737848.dkr.ecr.us-east-1.amazonaws.com/noshow-demo-aws-app:v4"
 docker build --platform linux/amd64 -t $Image .
-if ($LASTEXITCODE -ne 0) { throw "Falló la construcción de la imagen v1." }
+if ($LASTEXITCODE -ne 0) { throw "Falló la construcción de la imagen v4." }
 docker push $Image
-if ($LASTEXITCODE -ne 0) { throw "Falló la publicación de la imagen v1." }
+if ($LASTEXITCODE -ne 0) { throw "Falló la publicación de la imagen v4." }
 ```
 
 La regla HTTP se restringe a una IPv4 pública `/32`. El parámetro tiene como valor seguro por defecto `127.0.0.1/32`, así que establece tu IP antes de activar la instancia. El security group no abre SSH y RDS solo admite TCP/5432 desde el security group de EC2:
@@ -181,18 +181,32 @@ aws cloudformation deploy `
     --stack-name noshow-demo-aws `
     --region us-east-1 `
     --capabilities CAPABILITY_IAM `
-    --parameter-overrides DeployService=false DeployEc2Fallback=true AllowedClientCidr=$AllowedClientCidr
-if ($LASTEXITCODE -ne 0) { throw "Falló la activación del fallback EC2." }
-
-$DemoUrl = aws cloudformation describe-stacks `
+    --parameter-overrides DeployService=false DeployEc2Fallback=false ImageTag=v4 AllowedClientCidr=$AllowedClientCidr
+if ($LASTEXITCODE -ne 0) { throw "Falló la desactivación del fallback EC2." }
+aws cloudformation deploy `
+    --template-file infra/template.yaml `
     --stack-name noshow-demo-aws `
     --region us-east-1 `
-    --query "Stacks[0].Outputs[?OutputKey=='Ec2FallbackUrl'].OutputValue | [0]" `
+    --capabilities CAPABILITY_IAM `
+    --parameter-overrides DeployService=false DeployEc2Fallback=true ImageTag=v4 AllowedClientCidr=$AllowedClientCidr
+if ($LASTEXITCODE -ne 0) { throw "Falló la activación del fallback EC2." }
+
+aws cloudformation describe-stacks `
+    --stack-name noshow-demo-aws `
+    --region us-east-1 `
+    --query "Stacks[0].Outputs" `
+    --output table
+if ($LASTEXITCODE -ne 0) { throw "No se pudieron obtener los outputs del stack." }
+$DemoIp = aws cloudformation describe-stacks `
+    --stack-name noshow-demo-aws `
+    --region us-east-1 `
+    --query "Stacks[0].Outputs[?OutputKey=='Ec2FallbackPublicIp'].OutputValue | [0]" `
     --output text
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($DemoUrl)) {
-    throw "No se pudo obtener la URL de EC2."
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($DemoIp)) {
+    throw "No se pudo obtener la IP pública de EC2."
 }
-Invoke-RestMethod "$DemoUrl/health"
+Start-Sleep -Seconds 75
+Invoke-RestMethod "http://${DemoIp}:3000/health"
 ```
 
 La AMI Amazon Linux 2023 instala Docker, obtiene ECR y ambos secretos mediante un rol de instancia mínimo, y ejecuta el contenedor en el puerto 3000 con `HOST=0.0.0.0`. El archivo temporal de secretos usa permisos de root y se elimina después de crear el contenedor; Docker conserva los valores como configuración de entorno. El servidor de la demo sigue siendo en memoria y no usa Prisma/RDS todavía. Esta alternativa publica HTTP, no HTTPS; mantén el CIDR `/32` y úsala solo con el paquete sintético.

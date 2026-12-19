@@ -27,7 +27,7 @@ Parameters:
     Type: String
     Default: bootstrap
     AllowedPattern: "^[A-Za-z0-9._-]{1,128}$"
-    Description: Tag inmutable de la imagen a desplegar en App Runner.
+    Description: Tag inmutable de la imagen a desplegar en el runtime activo.
   DeployEc2Fallback:
     Type: String
     AllowedValues: ["false", "true"]
@@ -457,7 +457,7 @@ Resources:
             set -euo pipefail
             dnf install -y docker
             systemctl enable --now docker
-            IMAGE="104531737848.dkr.ecr.us-east-1.amazonaws.com/noshow-demo-aws-app:v1"
+            IMAGE="${ApplicationRepository.RepositoryUri}:${ImageTag}"
             REGISTRY="104531737848.dkr.ecr.us-east-1.amazonaws.com"
             for attempt in $(seq 1 12); do
               if aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin "$REGISTRY"; then
