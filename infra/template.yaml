@@ -1,0 +1,518 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Demo No-show con App Runner o EC2 Docker, ECR privado y PostgreSQL privado;
+  solo incorpora datos sintéticos y borra el estado al eliminar el stack.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: ECR -> App Runner o EC2 Docker; ambos acceden a RDS privado; la imagen genera el paquete sintético en build
+    must:
+      - No incluir datos/CSV locales en el contexto Docker; desplegar solo datos sintéticos.
+      - RDS no público; permitir PostgreSQL solo desde el security group del runtime activado.
+      - El DB usa DeletionPolicy Delete intencionalmente; no almacenar datos reales.
+      - Crear un solo runtime por despliegue y subir la imagen versionada antes de activarlo.
+    ref:
+      - at: docs/despliegue-aws.md
+        has: Arquitectura, costos, secretos, despliegue en dos fases y eliminación
+        scope: este stack
+
+Parameters:
+  DeployService:
+    Type: String
+    AllowedValues: ["false", "true"]
+    Default: "false"
+    Description: Crear App Runner solo cuando la imagen ya exista en ECR.
+  ImageTag:
+    Type: String
+    Default: bootstrap
+    AllowedPattern: "^[A-Za-z0-9._-]{1,128}$"
+    Description: Tag inmutable de la imagen a desplegar en el runtime activo.
+  DeployEc2Fallback:
+    Type: String
+    AllowedValues: ["false", "true"]
+    Default: "false"
+    Description: Crear una instancia EC2 Docker pública solo cuando App Runner no esté disponible.
+  AllowedClientCidr:
+    Type: String
+    Default: 127.0.0.1/32
+    AllowedPattern: "^([0-9]{1,3}\\.){3}[0-9]{1,3}/32$"
+    ConstraintDescription: Usa IPv4 en formato CIDR /32; para acceso real, configura tu IP pública.
+    Description: Única IPv4 autorizada a entrar al puerto 3000 de la instancia EC2.
+
+Conditions:
+  ShouldDeployService: !Equals [!Ref DeployService, "true"]
+  ShouldDeployEc2Fallback: !Equals [!Ref DeployEc2Fallback, "true"]
+
+Rules:
+  DeployOnlyOneRuntime:
+    Assertions:
+      - Assert: !Or
+          - !Equals [!Ref DeployService, "false"]
+          - !Equals [!Ref DeployEc2Fallback, "false"]
+        AssertDescription: Activa DeployService o DeployEc2Fallback, no ambos.
+
+Resources:
+  ApplicationRepository:
+    Type: AWS::ECR::Repository
+    DeletionPolicy: Delete
+    Properties:
+      RepositoryName: !Sub "${AWS::StackName}-app"
+      EmptyOnDelete: true
+      ImageTagMutability: IMMUTABLE
+      EncryptionConfiguration:
+        EncryptionType: AES256
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: >-
+          {"rules":[{"rulePriority":1,"description":"Retener hasta cinco imagenes","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}
+
+  DemoVpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.42.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-vpc"
+
+  PrivateSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref DemoVpc
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      CidrBlock: 10.42.1.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-private-a"
+
+  PrivateSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref DemoVpc
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      CidrBlock: 10.42.2.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-private-b"
+
+  DatabaseSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subnets privadas del PostgreSQL de demostracion.
+      SubnetIds:
+        - !Ref PrivateSubnetA
+        - !Ref PrivateSubnetB
+
+  AppRunnerConnectorSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: ShouldDeployService
+    Properties:
+      GroupDescription: Egreso privado del servicio App Runner hacia PostgreSQL.
+      VpcId: !Ref DemoVpc
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          CidrIp: 10.42.0.0/16
+
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: PostgreSQL privado; ingress solo desde el runtime activado.
+      VpcId: !Ref DemoVpc
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          CidrIp: 10.42.0.0/16
+
+  AppRunnerDatabaseIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: ShouldDeployService
+    Properties:
+      GroupId: !GetAtt DatabaseSecurityGroup.GroupId
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId: !Ref AppRunnerConnectorSecurityGroup
+
+  AppRunnerVpcConnector:
+    Type: AWS::AppRunner::VpcConnector
+    Condition: ShouldDeployService
+    Properties:
+      VpcConnectorName: !Sub "${AWS::StackName}-connector"
+      Subnets:
+        - !Ref PrivateSubnetA
+        - !Ref PrivateSubnetB
+      SecurityGroups:
+        - !Ref AppRunnerConnectorSecurityGroup
+
+  DatabaseCredentials:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Delete
+    Properties:
+      Name: !Sub "${AWS::StackName}/database-credentials"
+      Description: Credenciales generadas para el PostgreSQL de demostracion.
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"noshowadmin"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludePunctuation: true
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      Engine: postgres
+      DBName: noshow
+      DBInstanceClass: db.t4g.micro
+      AllocatedStorage: "20"
+      MasterUsername: noshowadmin
+      MasterUserPassword: !Sub "{{resolve:secretsmanager:${DatabaseCredentials}:SecretString:password}}"
+      DBSubnetGroupName: !Ref DatabaseSubnetGroup
+      VPCSecurityGroups:
+        - !GetAtt DatabaseSecurityGroup.GroupId
+      PubliclyAccessible: false
+      StorageEncrypted: true
+      BackupRetentionPeriod: 0
+      DeleteAutomatedBackups: true
+      DeletionProtection: false
+      MultiAZ: false
+      AutoMinorVersionUpgrade: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-postgres"
+
+  ApplicationDatabaseUrl:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Delete
+    Properties:
+      Name: !Sub "${AWS::StackName}/database-url"
+      Description: URL de conexion PostgreSQL con TLS requerido para la aplicacion.
+      SecretString: !Sub
+        - "postgresql://noshowadmin:{{resolve:secretsmanager:${CredentialSecretArn}:SecretString:password}}@${DatabaseAddress}:5432/noshow?sslmode=require"
+        - CredentialSecretArn: !Ref DatabaseCredentials
+          DatabaseAddress: !GetAtt Database.Endpoint.Address
+
+  ApplicationEncryptionKey:
+    Type: AWS::SecretsManager::Secret
+    DeletionPolicy: Delete
+    Properties:
+      Name: !Sub "${AWS::StackName}/aes-256-gcm-key"
+      Description: Clave aleatoria de 32 bytes para una futura integracion AES-256-GCM.
+      GenerateSecretString:
+        PasswordLength: 32
+        ExcludePunctuation: true
+
+  AppRunnerEcrAccessRole:
+    Type: AWS::IAM::Role
+    Condition: ShouldDeployService
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: build.apprunner.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: !Sub "${AWS::StackName}-ecr-pull"
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:GetDownloadUrlForLayer
+                Resource: !GetAtt ApplicationRepository.Arn
+
+  AppRunnerRuntimeRole:
+    Type: AWS::IAM::Role
+    Condition: ShouldDeployService
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: tasks.apprunner.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: !Sub "${AWS::StackName}-read-runtime-secrets"
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Ref ApplicationDatabaseUrl
+                  - !Ref ApplicationEncryptionKey
+
+  AppRunnerScaling:
+    Type: AWS::AppRunner::AutoScalingConfiguration
+    Condition: ShouldDeployService
+    Properties:
+      AutoScalingConfigurationName: !Sub "${AWS::StackName}-demo-scale"
+      MaxConcurrency: 100
+      MaxSize: 1
+      MinSize: 1
+
+  AppRunnerService:
+    Type: AWS::AppRunner::Service
+    Condition: ShouldDeployService
+    Properties:
+      AutoScalingConfigurationArn: !GetAtt AppRunnerScaling.AutoScalingConfigurationArn
+      HealthCheckConfiguration:
+        Protocol: HTTP
+        Path: /health
+        Interval: 10
+        Timeout: 5
+        HealthyThreshold: 1
+        UnhealthyThreshold: 5
+      InstanceConfiguration:
+        Cpu: "0.25 vCPU"
+        Memory: "0.5 GB"
+        InstanceRoleArn: !GetAtt AppRunnerRuntimeRole.Arn
+      NetworkConfiguration:
+        EgressConfiguration:
+          EgressType: VPC
+          VpcConnectorArn: !GetAtt AppRunnerVpcConnector.VpcConnectorArn
+      SourceConfiguration:
+        AutoDeploymentsEnabled: false
+        AuthenticationConfiguration:
+          AccessRoleArn: !GetAtt AppRunnerEcrAccessRole.Arn
+        ImageRepository:
+          ImageIdentifier: !Sub "${ApplicationRepository.RepositoryUri}:${ImageTag}"
+          ImageRepositoryType: ECR
+          ImageConfiguration:
+            Port: "3000"
+            RuntimeEnvironmentVariables:
+              - Name: PORT
+                Value: "3000"
+              - Name: NODE_ENV
+                Value: production
+              - Name: NOSHOW_PACKAGE_DIR
+                Value: /app/data
+            RuntimeEnvironmentSecrets:
+              - Name: DATABASE_URL
+                Value: !Ref ApplicationDatabaseUrl
+              - Name: AES_256_GCM_KEY
+                Value: !Ref ApplicationEncryptionKey
+
+  Ec2PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Condition: ShouldDeployEc2Fallback
+    Properties:
+      VpcId: !Ref DemoVpc
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      CidrBlock: 10.42.3.0/24
+      MapPublicIpOnLaunch: true
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-ec2-public"
+
+  Ec2InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Condition: ShouldDeployEc2Fallback
+    Properties:
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-ec2-igw"
+
+  Ec2InternetGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Condition: ShouldDeployEc2Fallback
+    Properties:
+      VpcId: !Ref DemoVpc
+      InternetGatewayId: !Ref Ec2InternetGateway
+
+  Ec2PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Condition: ShouldDeployEc2Fallback
+    Properties:
+      VpcId: !Ref DemoVpc
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-ec2-public"
+
+  Ec2PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    Condition: ShouldDeployEc2Fallback
+    DependsOn: Ec2InternetGatewayAttachment
+    Properties:
+      RouteTableId: !Ref Ec2PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Ec2InternetGateway
+
+  Ec2PublicRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Condition: ShouldDeployEc2Fallback
+    Properties:
+      RouteTableId: !Ref Ec2PublicRouteTable
+      SubnetId: !Ref Ec2PublicSubnet
+
+  Ec2DockerSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Condition: ShouldDeployEc2Fallback
+    Properties:
+      GroupDescription: HTTP demo access from one approved IPv4 address only.
+      VpcId: !Ref DemoVpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 3000
+          ToPort: 3000
+          CidrIp: !Ref AllowedClientCidr
+      SecurityGroupEgress:
+        - IpProtocol: "-1"
+          CidrIp: 0.0.0.0/0
+
+  Ec2DatabaseIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: ShouldDeployEc2Fallback
+    Properties:
+      GroupId: !GetAtt DatabaseSecurityGroup.GroupId
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId: !Ref Ec2DockerSecurityGroup
+
+  Ec2DockerInstanceRole:
+    Type: AWS::IAM::Role
+    Condition: ShouldDeployEc2Fallback
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: !Sub "${AWS::StackName}-ec2-pull-image-read-secrets"
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:GetDownloadUrlForLayer
+                Resource: !GetAtt ApplicationRepository.Arn
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource:
+                  - !Ref ApplicationDatabaseUrl
+                  - !Ref ApplicationEncryptionKey
+
+  Ec2DockerInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Condition: ShouldDeployEc2Fallback
+    Properties:
+      Roles:
+        - !Ref Ec2DockerInstanceRole
+
+  Ec2DockerInstance:
+    Type: AWS::EC2::Instance
+    Condition: ShouldDeployEc2Fallback
+    DependsOn:
+      - Ec2PublicDefaultRoute
+      - Ec2PublicRouteTableAssociation
+    Properties:
+      ImageId: "{{resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64}}"
+      InstanceType: t3.micro
+      IamInstanceProfile: !Ref Ec2DockerInstanceProfile
+      MetadataOptions:
+        HttpEndpoint: enabled
+        HttpTokens: required
+      NetworkInterfaces:
+        - AssociatePublicIpAddress: true
+          DeviceIndex: "0"
+          GroupSet:
+            - !Ref Ec2DockerSecurityGroup
+          SubnetId: !Ref Ec2PublicSubnet
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            DeleteOnTermination: true
+            Encrypted: true
+            VolumeSize: 8
+            VolumeType: gp3
+      UserData:
+        Fn::Base64: !Sub
+          - |
+            #!/bin/bash
+            set -euo pipefail
+            dnf install -y docker
+            systemctl enable --now docker
+            IMAGE="${ApplicationRepository.RepositoryUri}:${ImageTag}"
+            REGISTRY="104531737848.dkr.ecr.us-east-1.amazonaws.com"
+            for attempt in $(seq 1 12); do
+              if aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin "$REGISTRY"; then
+                break
+              fi
+              if [ "$attempt" -eq 12 ]; then
+                echo "No se pudo autenticar en ECR tras varios intentos." >&2
+                exit 1
+              fi
+              sleep 5
+            done
+            docker pull "$IMAGE"
+            DATABASE_URL=""
+            AES_256_GCM_KEY=""
+            for attempt in $(seq 1 12); do
+              if DATABASE_URL=$(aws secretsmanager get-secret-value --secret-id '${DatabaseUrlSecretArn}' --query SecretString --output text --region us-east-1) &&
+                 AES_256_GCM_KEY=$(aws secretsmanager get-secret-value --secret-id '${EncryptionKeySecretArn}' --query SecretString --output text --region us-east-1); then
+                break
+              fi
+              if [ "$attempt" -eq 12 ]; then
+                echo "No se pudieron leer los secretos de runtime tras varios intentos." >&2
+                exit 1
+              fi
+              sleep 5
+            done
+            umask 077
+            ENV_FILE=$(mktemp /run/noshow-env.XXXXXX)
+            trap 'rm -f "$ENV_FILE"' EXIT
+            printf 'DATABASE_URL=%s\nAES_256_GCM_KEY=%s\n' "$DATABASE_URL" "$AES_256_GCM_KEY" > "$ENV_FILE"
+            docker run --detach --restart unless-stopped --name noshow-demo --publish 3000:3000 --env-file "$ENV_FILE" --env PORT=3000 --env HOST=0.0.0.0 --env NOSHOW_PACKAGE_DIR=/app/data "$IMAGE"
+            unset DATABASE_URL AES_256_GCM_KEY
+            rm -f "$ENV_FILE"
+            trap - EXIT
+          - DatabaseUrlSecretArn: !Ref ApplicationDatabaseUrl
+            EncryptionKeySecretArn: !Ref ApplicationEncryptionKey
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-docker-fallback"
+
+Outputs:
+  EcrRepositoryUri:
+    Description: URI del repositorio ECR privado para etiquetar y subir la imagen.
+    Value: !GetAtt ApplicationRepository.RepositoryUri
+  DatabaseEndpoint:
+    Description: Endpoint privado de PostgreSQL; no contiene credenciales.
+    Value: !GetAtt Database.Endpoint.Address
+  AppRunnerUrl:
+    Condition: ShouldDeployService
+    Description: URL HTTPS publica del servicio App Runner.
+    Value: !GetAtt AppRunnerService.ServiceUrl
+  Ec2FallbackPublicIp:
+    Condition: ShouldDeployEc2Fallback
+    Description: IPv4 pública de la instancia Docker de fallback.
+    Value: !GetAtt Ec2DockerInstance.PublicIp
+  Ec2FallbackUrl:
+    Condition: ShouldDeployEc2Fallback
+    Description: URL HTTP demo, restringida al AllowedClientCidr configurado.
+    Value: !Sub "http://${Ec2DockerInstance.PublicDnsName}:3000"

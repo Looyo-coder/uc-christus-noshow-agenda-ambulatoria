@@ -532,6 +532,7 @@ function parsePort(rawPort: string | undefined): number | undefined {
 
 function startCliServer(): void {
   const port = parsePort(process.env.PORT);
+  const host = process.env.HOST ?? "127.0.0.1";
   if (port === undefined) {
     console.error("No se pudo iniciar el servidor: PORT debe ser un entero entre 0 y 65535.");
     process.exitCode = 1;
@@ -543,10 +544,10 @@ function startCliServer(): void {
     console.error("No se pudo iniciar el servidor HTTP.");
     process.exitCode = 1;
   });
-  server.listen(port, "127.0.0.1", () => {
+  server.listen(port, host, () => {
     const address = server.address();
     const activePort = typeof address === "object" && address !== null ? address.port : port;
-    console.info(`Servidor No-show escuchando en 127.0.0.1:${activePort}.`);
+    console.info(`Servidor No-show escuchando en ${host}:${activePort}.`);
   });
 }
 
