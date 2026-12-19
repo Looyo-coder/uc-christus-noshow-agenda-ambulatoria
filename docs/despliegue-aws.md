@@ -1,14 +1,18 @@
-# Demo opcional en AWS
+# Experimento AWS retirado
 
-AWS es una alternativa de demostración, no un requisito del MVP. Usa datos sintéticos; no introducir datos personales, clínicos ni credenciales reales. App Runner devolvió HTTP `400` por un error de suscripción en la cuenta; por eso se usa EC2 Docker.
+AWS fue una alternativa opcional de demostración, no un requisito del MVP. App Runner devolvió HTTP `400` por un error de suscripción; se usó EC2 Docker con datos sintéticos. El carril de entrega es local.
 
-## Estado verificado
+## Retiro verificado
 
-| Stack | Imagen | Demo y acceso | Salud |
+| Recurso | Resultado |
 |---|---|---|---|
-| `UPDATE_COMPLETE` | `v5`, `DeployService=false`, `DeployEc2Fallback=true` | [http://ec2-44-200-203-212.compute-1.amazonaws.com:3000](http://ec2-44-200-203-212.compute-1.amazonaws.com:3000), IP `44.200.203.212`; CIDR `186.10.141.193/32` | `/health`: `estado=ok`, `packageLoaded=true` |
+| Stack | El waiter `stack-delete-complete` terminó correctamente; `describe-stacks` confirma que ya no existe. |
+| Fallback EC2 | Sin instancias activas con el nombre del stack. |
+| ECR `noshow-demo-aws-app` | Repositorio ausente. |
+| Secrets Manager | No se encontraron secretos con el prefijo del stack. |
+| Presupuesto | `DescribeBudgets` no devolvió nombres; confirmar manualmente en AWS Budgets si se configuró uno fuera del stack. |
 
-El ciclo de `v5` recreó solo el fallback EC2; ECR, VPC, RDS y Secrets Manager se conservaron. RDS permanece privado, pero el servidor usa un repositorio en memoria y aún no conecta Prisma ni persiste en PostgreSQL.
+Registro histórico previo al retiro: `v5` quedó `UPDATE_COMPLETE`; `/health` respondió `estado=ok`, `packageLoaded=true`. La URL `http://ec2-44-200-203-212.compute-1.amazonaws.com:3000`, IP `44.200.203.212` y CIDR `186.10.141.193/32` ya no son vigentes. Al consultar, la eliminación ya estaba en `DELETE_IN_PROGRESS`; el waiter finalizó correctamente.
 
 ## Construcción y decisiones
 
@@ -26,11 +30,11 @@ Navegador -> EC2 Docker -> API/UI -> repositorio en memoria
 
 Flujo IA: `R1-R7 / CA1-CA5 -> propuesta -> revisión humana de diff, privacidad y alcance -> pruebas/verify -> build -> despliegue y health check`. La aprobación de decisiones y resultados corresponde a una persona.
 
-La EC2 `t3.micro` expone HTTP/3000 solo al CIDR `/32` configurado; no abre SSH. ECR es privado y los tags son inmutables. La demo no tiene autenticación/RBAC y no es una configuración de producción.
+Si se reactiva la receta, la plantilla crea una EC2 `t3.micro` con HTTP/3000 limitado a un CIDR `/32`, sin SSH; ECR es privado y usa tags inmutables. La aplicación no tiene autenticación, TLS ni rate limiting. No se abrió `0.0.0.0/0`; la IP y el CIDR anteriores son históricos, no deben reutilizarse.
 
-## Reconstrucción y publicación
+## Receta opcional de reactivación
 
-Requiere PowerShell, AWS CLI autenticado en la cuenta `104531737848`, Docker Desktop/Engine y un tag ECR nuevo. No sobrescribas un tag inmutable existente.
+[`infra/template.yaml`](../infra/template.yaml) se conserva como receta reproducible, pero el stack y el repositorio ECR ya no existen. Reactivarlos crearía recursos con costo, incluidos RDS y secretos; requiere autorización, una revisión del change set y un tag ECR nuevo. El procedimiento siguiente solo aplica después de recrear la infraestructura base.
 
 ```powershell
 $Region = "us-east-1"
@@ -80,11 +84,11 @@ Start-Sleep -Seconds 75
 Invoke-RestMethod "http://${DemoIp}:3000/health"
 ```
 
-`npm run build` apunta a un `tsconfig.build.json` que no está en el repositorio. La imagen compila con `tsc --project tsconfig.json`; en la entrega se omitió el typecheck local porque falta `node_modules/.bin/tsc.cmd`.
+`npm run build` apunta a un `tsconfig.build.json` que no está en el repositorio. La imagen de `v5` compiló con `tsc --project tsconfig.json`; durante esa release se omitió el typecheck local porque faltaba `node_modules/.bin/tsc.cmd`.
 
 ## Bitácora y trazabilidad
 
-ECR contiene los tags `v1`–`v5`; Git no tiene tags de versión ni referencias de commit que identifiquen `v1`–`v3`, por lo que no se les atribuyen duraciones. Horarios del log en `-03:00`; los intervalos son tiempo transcurrido, no tiempo efectivo de trabajo.
+Antes del retiro, ECR contenía los tags `v1`–`v5`; el repositorio se eliminó junto con el stack. Git no tiene tags de versión ni referencias de commit que identifiquen `v1`–`v3`, por lo que no se les atribuyen duraciones. Horarios del log en `-03:00`; los intervalos son tiempo transcurrido, no tiempo efectivo de trabajo.
 
 | Hito | Evidencia y tiempo observado |
 |---|---|
@@ -94,9 +98,9 @@ ECR contiene los tags `v1`–`v5`; Git no tiene tags de versión ni referencias 
 | v5 | `e987b99`, 2026-12-19 14:06:24: UI; `dd813d4`, 14:21:34: documentación. |
 | Intervalos Git | 2 h 41 min 18 s entre el commit asociado a v4 y el de UI v5; 15 min 10 s entre los dos commits v5. No son horas facturables. |
 
-**Auditoría de referencias:** existen `infra/template.yaml`, `Dockerfile`, `.dockerignore`, `scripts/seed-synthetic.ts`, `scripts/verify.ps1`, `src/api/server.ts` y `src/infrastructure/packageLoader.ts`. `npm run db:seed` está definido; `docker compose up -d postgres` coincide con el servicio Compose. `SPEC.md` no existe y no se enlaza. CloudFormation confirma el endpoint y CIDR de la tabla de estado.
+**Auditoría de referencias:** existen [`infra/template.yaml`](../infra/template.yaml), [`Dockerfile`](../Dockerfile), [`.dockerignore`](../.dockerignore), [`scripts/seed-synthetic.ts`](../scripts/seed-synthetic.ts), [`scripts/verify.ps1`](../scripts/verify.ps1), [`src/api/server.ts`](../src/api/server.ts) y [`src/infrastructure/packageLoader.ts`](../src/infrastructure/packageLoader.ts). `npm run db:seed` está definido; `docker compose up -d postgres` coincide con el servicio Compose. `SPEC.md` no existe y no se enlaza. La URL y CIDR de `v5` son solo la instantánea histórica anterior al retiro.
 
-La verificación de entrega fue `.\scripts\verify.ps1` (**9/9, `VERIFY OK`**) y `git diff --check`. No se ejecutaron `cfn-lint`, `cfn-guard` ni `cfn-validate`; los change sets de AWS no mostraron `VALIDATION_ERROR`.
+En la release `v5`, `.\scripts\verify.ps1` pasó 9/9 (`VERIFY OK`) y `git diff --check`; no se ejecutaron `cfn-lint`, `cfn-guard` ni `cfn-validate`. Los change sets no mostraron `VALIDATION_ERROR`.
 
 ## Estimación IA pago por uso (referencial)
 
@@ -104,12 +108,8 @@ No hay registro de factura ni consumo de tokens por sesión en Git. Para uso tex
 
 **Mejora post-entrega:** importar y exportar un paquete sintético validado, con manifiesto y casos borde; mantener excluidos los datos locales de Git y del contexto Docker.
 
-## Retiro y plazo
+## Decisión de cierre y plazo
 
-Elimina el stack a más tardar el **2027-01-21** para detener los cargos:
+El stack se eliminó anticipadamente el **2026-12-19**, antes del plazo interno **2027-01-21**. CloudFormation confirma que el stack, el fallback activo y el ECR del proyecto ya no existen. No se abrió `0.0.0.0/0` en HTTP/3000: faltan TLS, autenticación y rate limiting.
 
-```powershell
-aws cloudformation delete-stack --stack-name noshow-demo-aws --region us-east-1
-```
-
-La orden es asíncrona. El presupuesto, si se creó, no pertenece al stack y debe eliminarse aparte.
+Entrega local: desde la raíz, `npm install`, `node --test tests/noshowEngine.test.ts` y `npm run typecheck`; para el chequeo integral, `.\scripts\verify.ps1`. `DescribeBudgets` no devolvió nombres; confirmar manualmente en AWS Budgets si se configuró uno fuera del stack.

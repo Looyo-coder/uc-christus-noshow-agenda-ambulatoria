@@ -96,21 +96,17 @@ El directorio debe contener los cuatro CSV indicados en la sección de arquitect
 - El proyecto usa imports `.js` compatibles con `NodeNext`. La ejecución directa de archivos TypeScript requiere un runtime con *type-stripping*; para `typecheck`, instala las dependencias con `npm install` y ejecuta `npm run typecheck`.
 - La demo local no incluye autenticación, autorización por roles (RBAC) ni limitación de tasa (rate-limiting). No debe exponerse como servicio multiusuario o de producción sin implementar y validar esos controles.
 
-## Demostración AWS
+## Experimento AWS retirado
 
-El 2026-12-19, el stack quedó `UPDATE_COMPLETE` con `ImageTag=v5`, `DeployService=false` y `DeployEc2Fallback=true`. La demo vigente es [http://ec2-44-200-203-212.compute-1.amazonaws.com:3000](http://ec2-44-200-203-212.compute-1.amazonaws.com:3000), IP `44.200.203.212`; `/health` respondió `estado=ok` y `packageLoaded=true`. El allowlist es `186.10.141.193/32`; se recreó solo EC2, conservando ECR, VPC, RDS y Secrets Manager. App Runner no se usa porque la cuenta recibió HTTP 400 por la suscripción del servicio. AWS es opcional; consulta [la guía breve de despliegue](docs/despliegue-aws.md).
+Registro histórico: `v5` llegó a `UPDATE_COMPLETE` el 2026-12-19 y `/health` respondió `estado=ok`, `packageLoaded=true`. Antes del retiro usaba [http://ec2-44-200-203-212.compute-1.amazonaws.com:3000](http://ec2-44-200-203-212.compute-1.amazonaws.com:3000), IP `44.200.203.212` y CIDR `186.10.141.193/32`; ya no es una demo vigente. El stack se eliminó anticipadamente el 2026-12-19; CloudFormation confirmó que no existe y no quedan activos el fallback EC2 ni el ECR del stack.
 
-En esta entrega, `.\scripts\verify.ps1` pasó 9/9; el typecheck local se omitió porque falta `node_modules/.bin/tsc.cmd` (la build Docker sí compila con `tsc`). No se ejecutaron `cfn-lint`, `cfn-guard` ni `cfn-validate`; la prevalidación AWS por change set pasó sin eventos `VALIDATION_ERROR`.
+No se abrió `0.0.0.0/0` en HTTP/3000: la demo no tiene TLS, autenticación ni rate limiting. Se entrega el carril local; [infra/template.yaml](infra/template.yaml) se conserva como receta AWS opcional. App Runner se descartó tras el HTTP 400 de suscripción.
 
-Elimina el stack antes del **2027-01-21** para detener los cargos:
-
-```powershell
-aws cloudformation delete-stack --stack-name noshow-demo-aws --region us-east-1
-```
+En la release `v5`, `.\scripts\verify.ps1` pasó 9/9; el typecheck local se omitió por falta de `node_modules/.bin/tsc.cmd` (Docker sí compiló con `tsc`). No se ejecutaron `cfn-lint`, `cfn-guard` ni `cfn-validate`; el change set no mostró `VALIDATION_ERROR`.
 
 ## Bitácora de versiones observables en Git
 
-Los tags de imagen `v1`–`v5` están en ECR, pero el repositorio no tiene tags Git ni commits que identifiquen `v1`–`v3`; no es posible asignarles tiempos de commit verificables. Tiempos abajo son del log en hora `-03:00`, no horas efectivas de trabajo.
+Antes del retiro, ECR contenía tags de imagen `v1`–`v5`; el repositorio ECR se eliminó con el stack. Git no tiene tags ni commits que identifiquen `v1`–`v3`, por lo que no se les asignan tiempos verificables. Tiempos abajo son del log en hora `-03:00`, no horas efectivas de trabajo.
 
 | Hito verificable | Commit y timestamp observado |
 |---|---|
@@ -132,9 +128,9 @@ No hay facturas ni medición de tokens por sesión en el repositorio. Bajo el su
 |---|---|
 | Fuentes, tests, ADR y scripts enlazados arriba | Existen en este checkout. |
 | `npm run typecheck`, `npm run db:seed`, `docker compose up -d postgres` | Scripts y servicio `postgres` presentes. |
-| Demo y allowlist | Coinciden con CloudFormation: IP `44.200.203.212`, CIDR `186.10.141.193/32`. |
+| AWS retirado | CloudFormation no encuentra el stack; no hay EC2 activo ni ECR `noshow-demo-aws-app`. La IP/CIDR anteriores son solo históricas. |
 | `SPEC.md` | No existe; no hay enlace roto. La especificación funcional no está incluida en este checkout. |
-| Retiro de la demo | Antes del `2027-01-21`: `aws cloudformation delete-stack --stack-name noshow-demo-aws --region us-east-1`. |
+| Plazo de retiro | Cumplido anticipadamente el `2026-12-19`, antes del plazo interno `2027-01-21`. |
 
 ## Trazabilidad
 
