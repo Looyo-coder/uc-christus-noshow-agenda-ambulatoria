@@ -7,12 +7,12 @@
 
 | Sesión | Fecha | Tramo horario | Minutos efectivos | Fase / Rol | Archivos creados o modificados | Uso de IA y supervisión humana | Validación ejecutada |
 |---|---|---|---:|---|---|---|---|
-| Sesión 1 | 2026-12-16 | 09:00-10:00 | 60 | Fase 0 / Arquitectura/Backend | Ninguno modificado | Uso de IA para comparar los 6 desafios, analizar el paquete de datos y estructurar roles y plan de batalla; el criterio y alcance fueron supervisados y validados por una persona humana. | Revisión manual de `agenda.csv`, `lista_espera.csv`, `centros.csv`, `historial_asistencia.csv`, `ejemplos_aceptacion.json` y `CODIGOS_N231.md`. |
-| Sesión 2 | 2026-12-16 | 10:00-11:30 | 90 | Fase 0 / Documentación | `docs/especificacion-problema-1.md` | Uso de IA para redactar la especificación del problema; el contenido fue revisado, corregido y aprobado mediante supervisión humana. | Revisión manual de requisitos, alcance y consistencia con el paquete de datos. |
-| Sesión 3 | 2026-12-16 | 21:19-22:19 | 60 | Fase 0 / Arquitectura/Backend | `docs/adr-001-arquitectura-datos.md` | Uso de IA para definir el ADR de arquitectura y datos; la decisión de stack, modelo, reglas críticas, seguridad y escalabilidad fue revisada y aprobada mediante supervisión humana. | Revisión manual de requisitos del ADR, consistencia del modelo, reglas R1-R7/CA1-CA5 y formato Markdown. |
-| Sesión 4 | 2026-12-16 | 21:20-21:50 | 30 | Fase 1 / Arquitectura/Backend | `package.json` | Uso de IA para configurar scripts, dependencias y metadatos del proyecto Node.js/TypeScript; la configuración fue revisada y aprobada mediante supervisión humana. | Validación JSON, revisión de scripts requeridos y comprobación de dependencias y dependencias de desarrollo. |
-| Sesión 5 | 2026-12-16 | 21:21-21:51 | 30 | Fase 1 / Arquitectura/Backend | `tsconfig.json` | Uso de IA para configurar las opciones estrictas de TypeScript sin `any`; la configuración fue revisada y aprobada mediante supervisión humana. | Validación JSON y comprobación de opciones, inclusiones y exclusiones requeridas. |
-| Sesión 6 | 2026-12-16 | 21:25-21:55 | 30 | Fase 1 / Arquitectura/Backend | `docker-compose.yml` | Uso de IA para configurar PostgreSQL en Docker Compose con valores por defecto locales de desarrollo; la configuración y los límites de credenciales fueron revisados por una persona. | `docker compose config -q`; el chequeo `docker ps` inicial no pudo conectarse porque Docker Desktop no estaba disponible. |
+| Sesión 1 | 2026-12-16 | Estimación retrospectiva (sin commit granular previo) | 30 | Fase 0 / Arquitectura/Backend | Ninguno modificado | Uso de IA para comparar los 6 desafios, analizar el paquete de datos y estructurar roles y plan de batalla; el criterio y alcance fueron supervisados y validados por una persona humana. | Revisión manual de `agenda.csv`, `lista_espera.csv`, `centros.csv`, `historial_asistencia.csv`, `ejemplos_aceptacion.json` y `CODIGOS_N231.md`. |
+| Sesión 2 | 2026-12-16 | Estimación retrospectiva (sin commit granular previo) | 30 | Fase 0 / Documentación | `docs/especificacion-problema-1.md` | Uso de IA para redactar la especificación del problema; el contenido fue revisado, corregido y aprobado mediante supervisión humana. | Revisión manual de requisitos, alcance y consistencia con el paquete de datos. |
+| Sesión 3 | 2026-12-16 | Estimación retrospectiva (sin commit granular previo) | 30 | Fase 0 / Arquitectura/Backend | `docs/adr-001-arquitectura-datos.md` | Uso de IA para definir el ADR de arquitectura y datos; la decisión de stack, modelo, reglas críticas, seguridad y escalabilidad fue revisada y aprobada mediante supervisión humana. | Revisión manual de requisitos del ADR, consistencia del modelo, reglas R1-R7/CA1-CA5 y formato Markdown. |
+| Sesión 4 | 2026-12-16 | Estimación retrospectiva (sin commit granular previo) | 10 | Fase 1 / Arquitectura/Backend | `package.json` | Uso de IA para configurar scripts, dependencias y metadatos del proyecto Node.js/TypeScript; la configuración fue revisada y aprobada mediante supervisión humana. | Validación JSON, revisión de scripts requeridos y comprobación de dependencias y dependencias de desarrollo. |
+| Sesión 5 | 2026-12-16 | Estimación retrospectiva (sin commit granular previo) | 10 | Fase 1 / Arquitectura/Backend | `tsconfig.json` | Uso de IA para configurar las opciones estrictas de TypeScript sin `any`; la configuración fue revisada y aprobada mediante supervisión humana. | Validación JSON y comprobación de opciones, inclusiones y exclusiones requeridas. |
+| Sesión 6 | 2026-12-16 | Estimación retrospectiva (sin commit granular previo) | 10 | Fase 1 / Arquitectura/Backend | `docker-compose.yml` | Uso de IA para configurar PostgreSQL en Docker Compose con valores por defecto locales de desarrollo; la configuración y los límites de credenciales fueron revisados por una persona. | `docker compose config -q`; el chequeo `docker ps` inicial no pudo conectarse porque Docker Desktop no estaba disponible. |
 | Sesión 7 | 2026-12-16 | 21:27-21:28 | 1 | Fase 1 / Arquitectura/Backend | `prisma/schema.prisma` | Uso de IA para definir enums, modelos relacionales, relaciones e índices; el esquema fue revisado por una persona y no incluye credenciales en código. | Validación estática de sintaxis y campos requeridos; `npx prisma validate` no se ejecutó porque no hay `node_modules` ni Prisma instalado y no se instalaron dependencias innecesarias. |
 | Sesión 8 | 2026-12-16 | 21:28-21:31 | 3 | Fase 1 / Arquitectura/Backend | `prisma/seed.ts` | Uso de IA para implementar una carga idempotente y validada de CSV, con creación de relaciones y códigos de especialidad; el código fue revisado bajo supervisión humana y no contiene `any`. | Verificación estática de TypeScript, parsing CSV, validaciones de campos y estrategia idempotente. No se ejecutó contra una BD viva: faltan dependencias instaladas, contenedor PostgreSQL activo y los CSV del paquete en el workspace. |
 | Sesión 9 | 2026-12-16 | 21:31-21:34 | 3 | Fase 2 / Arquitectura/Backend | `src/domain/noshowEngine.ts` | Uso de IA para implementar funciones puras de transiciones, elegibilidad, ofertas inmutables y riesgo de inasistencia; revisión humana de reglas y resultados tipados, sin `any`. | Verificación estructural con Node de funciones exportadas, reglas R1-R7/CA1-CA5, ausencia de `any` y actualización de bitácora; `git diff --check`. |
@@ -42,26 +42,26 @@
 
 | Fase | Minutos efectivos | Horas efectivas |
 |---|---:|---:|
-| Fase 0 | 210 | 3 h 30 min |
-| Fase 1 | 94 | 1 h 34 min |
+| Fase 0 | 90 | 1 h 30 min |
+| Fase 1 | 34 | 0 h 34 min |
 | Fase 2 | 6 | 0 h 6 min |
 | Fase 3 | 13 | 0 h 13 min |
 | Fase 4 | 87 | 1 h 27 min |
-| **Total general** | **410** | **6 h 50 min** |
+| **Total general** | **230** | **3 h 50 min** |
 
 ### Por disciplina
 
 | Disciplina | Minutos efectivos | Horas efectivas |
 |---|---:|---:|
-| Arquitectura/Backend | 255 | 4 h 15 min |
+| Arquitectura/Backend | 135 | 2 h 15 min |
 | Ciberseguridad/Privacidad | 10 | 0 h 10 min |
 | QA | 26 | 0 h 26 min |
 | UX/UI | 22 | 0 h 22 min |
-| Documentación | 94 | 1 h 34 min |
+| Documentación | 34 | 0 h 34 min |
 | Cierre | 3 | 0 h 3 min |
-| **Total general** | **410** | **6 h 50 min** |
+| **Total general** | **230** | **3 h 50 min** |
 
-**Nota:** los horarios y minutos de las sesiones 7 a 28 fueron ajustados contra los timestamps reales de `git log`.
+**Nota:** las sesiones 1 a 6 son una estimación retrospectiva sin commit granular previo, distribuida según el alcance de cada actividad. Los horarios y minutos de las sesiones 7 a 28 se conservan según los timestamps reales de `git log`.
 
 ## Criterios de auditoria de uso de IA
 
