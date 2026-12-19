@@ -79,7 +79,7 @@ El presupuesto no pertenece al stack CloudFormation y no se elimina al bajar el 
 
 ## (b) Crear la infraestructura base
 
-Primero crea ECR, la red privada, RDS y los secretos, dejando App Runner desactivado. Esto evita intentar crear App Runner antes de que exista la imagen en ECR.
+Primero crea ECR, la red privada, RDS y los secretos, dejando App Runner desactivado. La condición `ShouldDeployService` omite todos los recursos exclusivos de App Runner (incluidos scaling, VPC connector, roles y regla de ingress a PostgreSQL); el grupo de RDS queda sin ingress. Esto evita intentar crear App Runner antes de que exista la imagen en ECR.
 
 ```powershell
 $Region = "us-east-1"
@@ -148,6 +148,17 @@ aws cloudformation describe-stacks `
 ```
 
 App Runner carga automáticamente el paquete sintético de la imagen y `/health` informa `packageLoaded: true`. Sin embargo, cambios de estado y ofertas se guardan solo en memoria: RDS y `DATABASE_URL` son infraestructura preparada para una siguiente integración, no persistencia efectiva del MVP desplegado.
+
+### Fallback si App Runner no está habilitado en la cuenta
+
+Si en la cuenta `104531737848` la actualización con `DeployService=true` devuelve HTTP 400 relacionado con la suscripción de App Runner, no repitas el despliegue a ciegas. Mantén `DeployService=false`: ECR, VPC, RDS y Secrets Manager pueden permanecer como infraestructura base, y no se crean recursos de App Runner ni se abre el ingress PostgreSQL.
+
+La plantilla no aprovisiona los siguientes fallbacks; requieren una decisión e infraestructura aparte:
+
+- **EC2 Docker:** ejecutar la imagen ECR en una instancia EC2 con un rol de instancia mínimo para descargar ECR y leer los secretos necesarios. Para acceder a ECR/Secrets Manager desde una subnet privada se necesitan NAT o endpoints VPC; una subnet pública requiere IGW, IP pública y reglas de entrada restringidas (idealmente detrás de un ALB). Añade ingress TCP/5432 a `DatabaseSecurityGroup` únicamente desde el security group de la instancia o del ALB/servicio correspondiente.
+- **ECS Fargate:** crear cluster, task definition, execution role, service y, normalmente, un ALB. En subnets privadas, configura NAT o endpoints VPC para ECR API, ECR Docker, S3, Secrets Manager y CloudWatch Logs; alternativamente, usa subnets públicas con asignación de IP pública y controles de ingress adecuados. Permite PostgreSQL solo desde el security group de las tasks.
+
+En ambos casos conserva RDS privado, TLS, secretos IAM de mínimo privilegio y el paquete sintético. No abras el puerto 5432 a Internet. Antes de elegir cualquiera de los dos, revisa sus costos de red/ALB y actualiza la regla de acceso de base de datos de forma deliberada.
 
 ## (d) Bajar el stack
 

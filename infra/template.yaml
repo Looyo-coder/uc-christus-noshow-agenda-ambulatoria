@@ -30,7 +30,7 @@ Parameters:
     Description: Tag inmutable de la imagen a desplegar en App Runner.
 
 Conditions:
-  CreateAppRunner: !Equals [!Ref DeployService, "true"]
+  ShouldDeployService: !Equals [!Ref DeployService, "true"]
 
 Resources:
   ApplicationRepository:
@@ -90,6 +90,7 @@ Resources:
 
   AppRunnerConnectorSecurityGroup:
     Type: AWS::EC2::SecurityGroup
+    Condition: ShouldDeployService
     Properties:
       GroupDescription: Egreso privado del servicio App Runner hacia PostgreSQL.
       VpcId: !Ref DemoVpc
@@ -102,21 +103,27 @@ Resources:
   DatabaseSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: PostgreSQL accesible solo desde el conector App Runner.
+      GroupDescription: PostgreSQL privado; sin ingress cuando App Runner esta desactivado.
       VpcId: !Ref DemoVpc
-      SecurityGroupIngress:
-        - IpProtocol: tcp
-          FromPort: 5432
-          ToPort: 5432
-          SourceSecurityGroupId: !Ref AppRunnerConnectorSecurityGroup
       SecurityGroupEgress:
         - IpProtocol: tcp
           FromPort: 5432
           ToPort: 5432
           CidrIp: 10.42.0.0/16
 
+  AppRunnerDatabaseIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: ShouldDeployService
+    Properties:
+      GroupId: !GetAtt DatabaseSecurityGroup.GroupId
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId: !Ref AppRunnerConnectorSecurityGroup
+
   AppRunnerVpcConnector:
     Type: AWS::AppRunner::VpcConnector
+    Condition: ShouldDeployService
     Properties:
       VpcConnectorName: !Sub "${AWS::StackName}-connector"
       Subnets:
@@ -185,6 +192,7 @@ Resources:
 
   AppRunnerEcrAccessRole:
     Type: AWS::IAM::Role
+    Condition: ShouldDeployService
     Properties:
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
@@ -210,6 +218,7 @@ Resources:
 
   AppRunnerRuntimeRole:
     Type: AWS::IAM::Role
+    Condition: ShouldDeployService
     Properties:
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
@@ -231,6 +240,7 @@ Resources:
 
   AppRunnerScaling:
     Type: AWS::AppRunner::AutoScalingConfiguration
+    Condition: ShouldDeployService
     Properties:
       AutoScalingConfigurationName: !Sub "${AWS::StackName}-demo-scale"
       MaxConcurrency: 100
@@ -239,7 +249,7 @@ Resources:
 
   AppRunnerService:
     Type: AWS::AppRunner::Service
-    Condition: CreateAppRunner
+    Condition: ShouldDeployService
     Properties:
       AutoScalingConfigurationArn: !GetAtt AppRunnerScaling.AutoScalingConfigurationArn
       HealthCheckConfiguration:
@@ -287,6 +297,6 @@ Outputs:
     Description: Endpoint privado de PostgreSQL; no contiene credenciales.
     Value: !GetAtt Database.Endpoint.Address
   AppRunnerUrl:
-    Condition: CreateAppRunner
+    Condition: ShouldDeployService
     Description: URL HTTPS publica del servicio App Runner.
     Value: !GetAtt AppRunnerService.ServiceUrl
