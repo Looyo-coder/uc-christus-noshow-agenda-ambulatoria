@@ -78,6 +78,11 @@ El directorio debe contener los cuatro CSV indicados en la sección de arquitect
 - El proyecto usa imports `.js` compatibles con `NodeNext`. La ejecución directa de archivos TypeScript requiere un runtime con *type-stripping*; para `typecheck`, instala las dependencias con `npm install` y ejecuta `npm run typecheck`.
 - La demo local no incluye autenticación, autorización por roles (RBAC) ni limitación de tasa (rate-limiting). No debe exponerse como servicio multiusuario o de producción sin implementar y validar esos controles.
 
+## Uso de IA
+
+El proyecto estandarizó el flujo agéntico con `.github/copilot-instructions.md` y los prompts reutilizables `atomic-step` y `audit-multirole`.
+El harness local `scripts/verify.ps1` centraliza las verificaciones, y la bitácora se audita al cierre usando los timestamps de `git log`.
+
 ## Trazabilidad
 
 - Especificación funcional: `docs/especificacion-problema-1.md` (ruta de referencia; el archivo no está presente en este checkout).
