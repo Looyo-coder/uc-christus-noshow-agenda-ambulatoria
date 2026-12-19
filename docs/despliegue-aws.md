@@ -4,7 +4,7 @@ Esta guía crea una demostración desechable en **us-east-1** con App Runner o E
 
 ## Estado de despliegue
 
-Antes de publicar `v5` (2026-12-19), el stack estaba en `UPDATE_COMPLETE` con `ImageTag=v4`, `DeployService=false` y `DeployEc2Fallback=true`. La demo anterior respondía en `http://ec2-44-222-162-90.compute-1.amazonaws.com:3000` (IP `44.222.162.90`); esta dirección se reemplazará al recrear EC2 para `v5`.
+El 2026-12-19, el stack quedó en `UPDATE_COMPLETE` con `ImageTag=v5`, `DeployService=false`, `DeployEc2Fallback=true` y `AllowedClientCidr=186.10.141.193/32`. La URL vigente es `http://ec2-44-200-203-212.compute-1.amazonaws.com:3000` (IP `44.200.203.212`); `/health` respondió `estado=ok` y `packageLoaded=true`. El ciclo retiró y recreó los recursos del fallback EC2; ECR, VPC y RDS conservaron sus identidades. App Runner sigue desactivado tras el HTTP 400 de suscripción de la cuenta. La versión anterior `v4` usaba la IP `44.222.162.90`.
 
 > **Solo para demostración:** la agenda y la lista de espera usan datos sintéticos. La API sigue usando un repositorio en memoria; aunque se provisiona RDS y se inyecta `DATABASE_URL`, el servidor actual todavía no conecta Prisma ni persiste cambios en PostgreSQL. La URL HTTP de EC2 queda restringida por defecto a `127.0.0.1/32`; al desplegar, reemplázala por tu IPv4 pública `/32`. La aplicación no tiene autenticación/RBAC. No almacenar información personal, clínica ni credenciales reales.
 
